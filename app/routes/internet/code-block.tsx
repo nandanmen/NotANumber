@@ -1,11 +1,5 @@
-import {
-  type ComponentPropsWithoutRef,
-  type ReactNode,
-  isValidElement,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { type ComponentPropsWithoutRef, type ReactNode, isValidElement } from "react";
+import { getTokens } from "~/components/mdx/code-block";
 
 type PreProps = ComponentPropsWithoutRef<"pre">;
 
@@ -19,35 +13,31 @@ function getCodeBlock(children: ReactNode) {
   return { language, source };
 }
 
+/**
+ * Highlights with the shared synchronous highlighter, so code renders already
+ * colored on the server instead of waiting on a client-side `shiki` import.
+ */
 export function CodeBlock({ children, ...props }: PreProps) {
-  const { language, source } = useMemo(() => getCodeBlock(children), [children]);
-  const [highlighted, setHighlighted] = useState<string>();
-
-  useEffect(() => {
-    let cancelled = false;
-
-    void import("shiki/bundle/web")
-      .then(({ codeToHtml }) => codeToHtml(source, { lang: language, theme: "github-light" }))
-      .then((html) => {
-        if (!cancelled) setHighlighted(html);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [language, source]);
-
-  const content = highlighted ? (
-    <div // biome-ignore lint/security/noDangerouslySetInnerHtml: <explanation>
-      dangerouslySetInnerHTML={{ __html: highlighted }}
-    />
-  ) : (
-    children
-  );
+  const { language, source } = getCodeBlock(children);
+  const lines = getTokens(source.trim(), language);
 
   return (
     <pre className="border text-[0.85em] p-4 bg-white overflow-x-auto" {...props}>
-      {content}
+      <code>
+        {lines.map((line, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: lines are static
+          <span key={i} className="block">
+            {line.length === 0
+              ? "\n"
+              : line.map((token, j) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: tokens are static
+                  <span key={j} style={{ color: token.color }}>
+                    {token.content}
+                  </span>
+                ))}
+          </span>
+        ))}
+      </code>
     </pre>
   );
 }
