@@ -27,6 +27,14 @@ export function XIcon() {
 
 export const posts = [
   {
+    slug: "encryption",
+    title: "Encryption",
+    description:
+      "How do you send a secret message over the internet? In this post, we'll explore how encryption works — from simple ciphers to the protocols that keep your data safe online.",
+    shortDescription: "An interactive guide to how encryption works.",
+    editedAt: "2026-12-05",
+  },
+  {
     slug: "database",
     title: "Build Your Own Database",
     description:

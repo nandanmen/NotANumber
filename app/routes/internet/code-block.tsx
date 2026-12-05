@@ -1,4 +1,5 @@
 import { type ComponentPropsWithoutRef, type ReactNode, isValidElement } from "react";
+import cn from "clsx";
 import { getTokens } from "~/components/mdx/code-block";
 
 type PreProps = ComponentPropsWithoutRef<"pre">;
@@ -17,12 +18,15 @@ function getCodeBlock(children: ReactNode) {
  * Highlights with the shared synchronous highlighter, so code renders already
  * colored on the server instead of waiting on a client-side `shiki` import.
  */
-export function CodeBlock({ children, ...props }: PreProps) {
+export function CodeBlock({ children, className, ...props }: PreProps) {
   const { language, source } = getCodeBlock(children);
   const lines = getTokens(source.trim(), language);
 
   return (
-    <pre className="border text-[0.85em] p-4 bg-white overflow-x-auto" {...props}>
+    <pre
+      className={cn("border text-[0.85em] p-4 bg-white overflow-x-auto", className)}
+      {...props}
+    >
       <code>
         {lines.map((line, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: lines are static
