@@ -161,6 +161,17 @@ export function useScrollerCanSend(event: ScrollerEvent) {
   );
 }
 
+/**
+ * Whether the surrounding section is the one the figure shows. Always true on
+ * small screens, where every section has its own copy of the figure.
+ */
+export function useIsSectionActive() {
+  const { index } = useSection();
+  const { activeSection } = useScroller();
+  const isWide = useIsWide();
+  return !isWide || index === activeSection;
+}
+
 export function useScrollerEvent(listener: ScrollerEventListener) {
   const { listeners } = useScroller();
   useEffect(() => {

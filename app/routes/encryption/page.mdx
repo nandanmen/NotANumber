@@ -1,4 +1,4 @@
-import { CaesarCipher, CaesarControls } from "./components/caesar-cipher";
+import { CaesarCipher, CaesarControls, CaesarDecryptControls } from "./components/caesar-cipher";
 
 Your computer talks to another computer every time you visit a webpage on the Internet. This communication isn't direct—to get data from your computer to another, the data has to pass through a bunch of other computers called *routers* that know how to get your data from your computer to the destination computer on the Internet.
 
@@ -12,7 +12,7 @@ We want to turn our message into a secret code that only we and the receiver kno
 
 <Scroller figure={<CaesarCipher />}>
 
-Let's say we want to encrypt the address `123 NOT A NUMBER RD`. We can make it unreadable by *shifting* each letter and number a fixed number of spaces.
+Let's say we want to encrypt the address `123 NOT A NUMBER`. We can make it unreadable by *shifting* each letter and number a fixed number of spaces.
 
 For numbers, we'll add some constant number—2, for example—looping them around to 0 once it exceeds 9:
 
@@ -34,12 +34,14 @@ Y → A
 Z → B
 ```
 
-The address `123 NOT A NUMBER RD` now becomes `345 PQV C PWODGT TF`.
+The address `123 NOT A NUMBER` now becomes `345 PQV C PWODGT`.
 
 <CaesarControls />
 
 ---
 
-The receiver can now read the original message by shifting each number and letter by the same amount:
+The receiver can now read the original message by shifting each number and letter back by the same amount:
+
+<CaesarDecryptControls />
 
 </Scroller>
