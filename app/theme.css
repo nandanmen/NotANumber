@@ -205,6 +205,9 @@
 
 @theme {
   --color-violet3: hsl(252, 96.9%, 97.4%);
+  --color-border: rgb(0 0 0 / 0.1);
+  --color-page: var(--gray-3);
+  --color-surface: white;
   --color-border-strong: hsl(0, 0%, 78%);
   --color-border-soft: hsl(0, 0%, 85.8%);
 
@@ -220,10 +223,19 @@
 }
 
 /*
-  Dark mode. Only the experiment pages (routes/legacy-layout.tsx) have a theme
-  toggle; it puts `dark` on <html>. Like the old Stitches `darkTheme`, it swaps
-  the color scales for Radix's dark ones (the *-dark.css imports above), so
-  `bg-gray*` / `text-gray*` flip automatically, and `dark:` handles the rest.
+  Dark mode. The experiment pages (routes/legacy-layout.tsx) and the encryption
+  page use ThemeProvider, which puts `dark` on <html>. Like the old Stitches
+  `darkTheme`, it swaps the color scales for Radix's dark ones (the *-dark.css
+  imports above), so `bg-gray*` / `text-gray*` flip automatically, and `dark:`
+  handles the rest. Following Radix, dark pages sit on gray-1 with surfaces a
+  step or two lighter.
 */
 @custom-variant dark (&:where(.dark, .dark *));
+
+.dark {
+  color-scheme: dark;
+  --color-border: rgb(255 255 255 / 0.06);
+  --color-page: var(--gray-1);
+  --color-surface: var(--gray-3);
+}
 
