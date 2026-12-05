@@ -2,6 +2,7 @@ import { Slider } from "@base-ui/react/slider";
 import { atom, useAtom, useAtomValue } from "jotai";
 import { motion } from "motion/react";
 import type { ReactNode } from "react";
+import { playLockTicks } from "./lock-tick";
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const DIGITS = "0123456789";
@@ -203,7 +204,13 @@ export function CaesarControls() {
           className="h-10 px-3 rounded bg-gray-2 ring ring-border font-mono uppercase focus:outline-none focus:ring-2 focus:ring-blue-8"
         />
       </label>
-      <ShiftSlider value={shift} onChange={setShift} />
+      <ShiftSlider
+        value={shift}
+        onChange={(next) => {
+          playLockTicks(next - shift);
+          setShift(next);
+        }}
+      />
     </div>
   );
 }
