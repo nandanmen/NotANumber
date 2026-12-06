@@ -1,0 +1,73 @@
+import { CaesarCipher, CaesarControls, CaesarDecryptControls, StrongerCiphers } from "./components/caesar-cipher";
+import { EncryptedText } from "./components/encrypted-text";
+
+Your computer talks to another computer every time you visit a webpage on the Internet. This communication isn't direct—to get data from your computer to another, the data has to pass through a bunch of other computers called *routers* that know how to get your data from your computer to the destination computer on the Internet.
+
+Generally speaking, you want that data to remain hidden and unreadable to everyone except the computer you directed the message to. This way, any malicious code in the routers won't be able to read your message.
+
+But *how* do we do this? How do we encrypt the data in a way that only my computer and the intended destination computer can understand?
+
+## Caesar cipher
+
+We want to turn our message into a secret code that only we and the receiver know how to decode. One way of doing that is via a **Caesar cipher**.
+
+<Scroller figure={<CaesarCipher />}>
+
+The Caesar cipher works by shifting each letter a fixed number of spaces along the alphabet—2, for example—looping back around to A once it passes Z:
+
+```
+A → C
+B → D
+...
+Y → A
+Z → B
+```
+
+Encrypting `NOT A NUMBER` through this cipher, for example, creates `PQV C PWODGT`.
+
+<CaesarControls />
+
+In this cipher, the **encryption key**—the value needed to decode the message—is the amount the alphabet is shifted by. In this case, it's 2.
+
+---
+
+The receiver can now read the original message by shifting each letter back by the same amount:
+
+<CaesarDecryptControls />
+
+</Scroller>
+
+There are a few issues with the Caesar cipher.
+
+1. **It's very easy to crack**. In an alphabet, there are only 26 possible values for the encryption key. Someone trying to figure out what the message is could do so by simply trying out each value and seeing which one works.
+2. **It preserves patterns**. Here's the introduction of this blog post ran through the cipher. Notice that it still vaguely looks like several paragraphs and you can kind of make out where the sentences are.
+
+<EncryptedText
+  paragraphs={[
+    "Your computer talks to another computer every time you visit a webpage on the Internet. This communication isn't direct—to get data from your computer to another, the data has to pass through a bunch of other computers called routers that know how to get your data from your computer to the destination computer on the Internet.",
+    "Generally speaking, you want that data to remain hidden and unreadable to everyone except the computer you directed the message to. This way, any malicious code in the routers won't be able to read your message.",
+    "But how do we do this? How do we encrypt the data in a way that only my computer and the intended destination computer can understand?",
+  ]}
+/>
+
+Let's look at how to solve both these problems.
+
+<Scroller figure={<StrongerCiphers />}>
+
+### Expanding the keys
+
+One way to drastically increase the number of possible keys is to map each letter to *any other letter*. This grows the number of keys from 26 to *26!* (around 4 x 10^26, a number with 26 zeroes).
+
+The sheer number of keys makes it impossible to try out each one, but patterns nevertheless still persist. For example, if we know that the letter E is the most common letter in English, we can assume that the most common encoding maps to the letter E.
+
+---
+
+### Hiding patterns
+
+The reason the patterns keep sticking is that we're not doing anything to *change* the original data's pattern: every letter is mapped to another letter, so the frequencies of the letters don't change.
+
+What if the same letter is not *always* mapped to the same letter? This is the core idea behind the **Vigenère cipher**.
+
+The cipher works by taking a random string of letters and using that to decide how much each letter should be shifted by.
+
+</Scroller>

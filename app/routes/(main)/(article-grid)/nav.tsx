@@ -22,11 +22,14 @@ export function Navbar({ showNotesLabel = false }) {
   }, []);
 
   return (
-    <header className="sticky p-0 md:p-2 top-0 w-full z-10">
+    <header className="sticky top-0 w-full z-10">
+      {/* Bleeds out to the page edges. On desktop it stays transparent until
+          the page scrolls, then gets the same background and border as on
+          mobile. */}
       <div
         className={cn(
-          "flex items-center gap-2 h-16 -mx-5 px-5 md:px-0 bg-gray3 md:mx-0 md:bg-transparent",
-          hasScrolled && "border-b border-border-soft md:border-b-0",
+          "flex items-center gap-2 h-16 md:h-20 -mx-5 px-5 md:px-7 bg-gray3 border-b border-transparent",
+          hasScrolled ? "border-border-soft" : "md:bg-transparent",
         )}
       >
         <h1 className="font-serif text-2xl translate-y-0.5 text-gray11 hover:text-green9 transition-transform">

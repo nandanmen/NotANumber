@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "notanumber",
+  "name": "not-a-number",
   "main": "./workers/app.ts",
   "assets": {
     "directory": "./build/client"

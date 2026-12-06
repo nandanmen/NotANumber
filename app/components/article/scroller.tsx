@@ -126,7 +126,7 @@ function PaperGutter() {
         className="absolute inset-0"
         style={{
           backgroundImage:
-            "radial-gradient(circle, var(--olive-2) 5px, rgb(0 0 0 / 0.15) 5.5px, transparent 6px)",
+            "radial-gradient(circle, var(--scroller-hole-color, var(--olive-2)) 5px, var(--color-border) 5.5px, transparent 6px)",
           backgroundSize: "100% var(--scroller-gutter-size)",
           backgroundRepeat: "repeat-y",
         }}
@@ -159,6 +159,17 @@ export function useScrollerCanSend(event: ScrollerEvent) {
     availableEvents?.index === index &&
     availableEvents.types.includes(event.type)
   );
+}
+
+/**
+ * Whether the surrounding section is the one the figure shows. Always true on
+ * small screens, where every section has its own copy of the figure.
+ */
+export function useIsSectionActive() {
+  const { index } = useSection();
+  const { activeSection } = useScroller();
+  const isWide = useIsWide();
+  return !isWide || index === activeSection;
 }
 
 export function useScrollerEvent(listener: ScrollerEventListener) {
@@ -202,7 +213,8 @@ export function Scroller({ children, figure }: ScrollerProps) {
     };
 
     const requestUpdate = () => {
-      if (frame === undefined) frame = requestAnimationFrame(updateActiveSection);
+      if (frame === undefined)
+        frame = requestAnimationFrame(updateActiveSection);
     };
 
     updateActiveSection();
@@ -229,13 +241,13 @@ export function Scroller({ children, figure }: ScrollerProps) {
       <div
         className={cn(
           "[--scroller-gutter-size:32px] [--scroller-padding:calc(var(--spacing)*8)] [--scroller-figure-padding:calc(var(--scroller-padding)*2)]",
-          "grid grid-cols-1 lg:grid-cols-[var(--scroller-gutter-size)_minmax(0,1fr)_minmax(0,1fr)_var(--scroller-gutter-size)] lg:my-18 first:mt-0 last:mb-0 [&:has(+_[data-scroller])]:mb-0 [[data-scroller]+&]:-mt-2 lg:bg-olive-1 lg:divide-x lg:divide-black/10 lg:shadow w-full max-w-[calc(120ch+var(--scroller-padding)*4+var(--scroller-gutter-size)*2)] mx-auto",
+          "grid grid-cols-1 lg:grid-cols-[var(--scroller-gutter-size)_minmax(0,1fr)_minmax(0,1fr)_var(--scroller-gutter-size)] lg:my-18 first:mt-0 last:mb-0 [&:has(+_[data-scroller])]:mb-0 [[data-scroller]+&]:-mt-2 lg:bg-gray-2 lg:divide-x lg:divide-border lg:shadow w-full max-w-[calc(120ch+var(--scroller-padding)*4+var(--scroller-gutter-size)*2)] mx-auto",
         )}
         data-scroller
         data-full-width
       >
         <PaperGutter />
-        <div className="grid grid-cols-[minmax(0,60ch)] justify-center gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,60ch)] lg:gap-y-16 lg:p-16">
+        <div className="grid grid-cols-[minmax(0,60ch)] justify-center gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,60ch)] lg:gap-y-24 lg:p-12 xl:gap-y-32 xl:p-16">
           {sections.map((section, index) => (
             <ScrollerSection
               figure={figure}
@@ -251,11 +263,13 @@ export function Scroller({ children, figure }: ScrollerProps) {
           ))}
         </div>
         <figure
-          className="hidden lg:block min-w-0 p-(--scroller-padding)"
+          className="hidden lg:block min-w-0 p-(--scroller-padding) lg:py-12 xl:py-16"
           style={{ containerType: "inline-size" }}
         >
-          <div className="[--grid-size:12.5cqw] xl:[--grid-size:6.25cqw] [height:round(down,100%,var(--grid-size))] [max-height:round(down,100vh,var(--grid-size))] sticky -top-px">
-            <div className="sticky h-fit top-[calc(var(--grid-size)*3)]">{figure}</div>
+          {/* Sticks while the text scrolls, and comes to rest the same
+              distance from the bottom as it starts from the top. */}
+          <div className="[--grid-size:12.5cqw] xl:[--grid-size:6.25cqw] sticky h-fit top-[calc(var(--grid-size)*3)]">
+            {figure}
           </div>
         </figure>
         <PaperGutter />
@@ -290,7 +304,10 @@ function figurePlacementOf(node: ReactNode): FigurePlacement | null {
  * end of the section if nothing drives it. `renderFigure` draws the copy for a
  * given slot; controls are wrapped so they drive their own copy.
  */
-function placeInlineFigures(children: ReactNode, renderFigure: (slot: number) => ReactNode) {
+function placeInlineFigures(
+  children: ReactNode,
+  renderFigure: (slot: number) => ReactNode,
+) {
   const placed: ReactNode[] = [];
   let slot = 0;
   for (const node of Children.toArray(children)) {
@@ -305,7 +322,9 @@ function placeInlineFigures(children: ReactNode, renderFigure: (slot: number) =>
       </FigureSlotContext>
     );
     const figure = renderFigure(slot);
-    placed.push(...(placement === "before" ? [figure, control] : [control, figure]));
+    placed.push(
+      ...(placement === "before" ? [figure, control] : [control, figure]),
+    );
     slot++;
   }
   if (slot === 0) placed.push(renderFigure(0));
@@ -326,7 +345,13 @@ function InlineFigure({
 }) {
   const [availableEvents, setAvailableEvents] = useState<AvailableEvents>(null);
   const state = useMemo(
-    () => ({ activeSection: index, slot, listeners, availableEvents, setAvailableEvents }),
+    () => ({
+      activeSection: index,
+      slot,
+      listeners,
+      availableEvents,
+      setAvailableEvents,
+    }),
     [index, slot, listeners, availableEvents],
   );
 
@@ -353,7 +378,9 @@ function ScrollerSection({
   index: number;
   sectionRef: (element: HTMLElement | null) => void;
 }) {
-  const listenersBySlot = useRef(new Map<number, Set<ScrollerEventListener>>()).current;
+  const listenersBySlot = useRef(
+    new Map<number, Set<ScrollerEventListener>>(),
+  ).current;
   const inlineListeners = useCallback(
     (slot: number) => {
       let listeners = listenersBySlot.get(slot);
