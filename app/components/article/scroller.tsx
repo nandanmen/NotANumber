@@ -263,13 +263,13 @@ export function Scroller({ children, figure }: ScrollerProps) {
           ))}
         </div>
         <figure
-          className="hidden lg:block min-w-0 p-(--scroller-padding) lg:pt-12 xl:pt-16"
+          className="hidden lg:block min-w-0 p-(--scroller-padding) lg:py-12 xl:py-16"
           style={{ containerType: "inline-size" }}
         >
-          <div className="[--grid-size:12.5cqw] xl:[--grid-size:6.25cqw] [height:round(down,100%,var(--grid-size))] [max-height:round(down,100vh,var(--grid-size))] sticky -top-px">
-            <div className="sticky h-fit top-[calc(var(--grid-size)*3)]">
-              {figure}
-            </div>
+          {/* Sticks while the text scrolls, and comes to rest the same
+              distance from the bottom as it starts from the top. */}
+          <div className="[--grid-size:12.5cqw] xl:[--grid-size:6.25cqw] sticky h-fit top-[calc(var(--grid-size)*3)]">
+            {figure}
           </div>
         </figure>
         <PaperGutter />

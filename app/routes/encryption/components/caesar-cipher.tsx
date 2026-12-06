@@ -1,7 +1,16 @@
 import { Slider } from "@base-ui/react/slider";
 import { atom, useAtom, useAtomValue } from "jotai";
-import { AnimatePresence, type MotionValue, motion, useMotionValue, useSpring, useTransform } from "motion/react";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import {
+  AnimatePresence,
+  type MotionValue,
+  animate,
+  motion,
+  motionValue,
+  useMotionValue,
+  useSpring,
+  useTransform,
+} from "motion/react";
+import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useId, useState } from "react";
 import { useIsSectionActive, useScroller } from "~/components/article/scroller";
 import { playLockTicks } from "./lock-tick";
 
@@ -91,6 +100,8 @@ type RingProps = {
   part?: "all" | "dots" | "text";
   /** Overrides the variant's text color. */
   textClassName?: string;
+  /** The dot's outline width. */
+  strokeWidth?: number;
   /** Fade every symbol but `keep`. */
   faded?: boolean;
   keep?: string;
@@ -120,13 +131,14 @@ function Symbol({
   fontSize,
   part = "all",
   textClassName,
+  strokeWidth = 0.3,
 }: Omit<RingProps, "symbols" | "radius" | "angle" | "variant" | "faded" | "keep"> & {
   char: string;
   styles: (typeof DOT_STYLES)[keyof typeof DOT_STYLES];
 }) {
   return (
     <>
-      {part !== "text" && <circle r={dotRadius} className={styles.dot} strokeWidth={0.3} />}
+      {part !== "text" && <circle r={dotRadius} className={styles.dot} strokeWidth={strokeWidth} />}
       {part !== "dots" && (
         <text
           textAnchor="middle"
@@ -199,9 +211,40 @@ function useFollowingSpring(target: number) {
 }
 
 /**
- * The blue dot at the pointer on a shifted ring: the ring's symbols turn white
- * while they pass beneath it. The white copy follows the same spring as the
- * ring, so it stays exactly on top of the symbols underneath.
+ * The blue dot with a black border at the pointer: whatever passes beneath it
+ * is drawn again in white, clipped to the dot, so the dot stays put while the
+ * symbols move under it.
+ */
+function PointerMark({
+  pointer,
+  radius,
+  dotRadius,
+  children,
+}: {
+  /** The angle the pointer is turned to. */
+  pointer: MotionValue<number>;
+  radius: number;
+  dotRadius: number;
+  /** The white copy of the symbols that can pass beneath the dot. */
+  children: ReactNode;
+}) {
+  const clipId = `lens${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const x = useTransform(pointer, (a) => polar(a, radius).x);
+  const y = useTransform(pointer, (a) => polar(a, radius).y);
+  return (
+    <>
+      <clipPath id={clipId}>
+        <motion.circle cx={x} cy={y} r={dotRadius} />
+      </clipPath>
+      <motion.circle cx={x} cy={y} r={dotRadius} className="fill-blue-9 stroke-gray-12" strokeWidth={0.5} />
+      <g clipPath={`url(#${clipId})`}>{children}</g>
+    </>
+  );
+}
+
+/**
+ * The pointer's mark on a shifted ring. The white copy follows the same spring
+ * as the ring, so it stays exactly on top of the symbols underneath.
  */
 function Lens({
   angle,
@@ -209,22 +252,12 @@ function Lens({
   ...ring
 }: Omit<RingProps, "part" | "textClassName" | "faded" | "keep"> & {
   angle: MotionValue<number>;
-  /** The angle the pointer is turned to. */
   pointer: MotionValue<number>;
 }) {
-  const clipId = `lens${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-  const x = useTransform(pointer, (a) => polar(a, ring.radius).x);
-  const y = useTransform(pointer, (a) => polar(a, ring.radius).y);
   return (
-    <>
-      <clipPath id={clipId}>
-        <motion.circle cx={x} cy={y} r={ring.dotRadius} />
-      </clipPath>
-      <motion.circle cx={x} cy={y} r={ring.dotRadius} className="fill-blue-9 stroke-gray-12" strokeWidth={0.5} />
-      <g clipPath={`url(#${clipId})`}>
-        <Ring {...ring} angle={angle} part="text" textClassName="fill-white" />
-      </g>
-    </>
+    <PointerMark pointer={pointer} radius={ring.radius} dotRadius={ring.dotRadius}>
+      <Ring {...ring} angle={angle} part="text" textClassName="fill-white" />
+    </PointerMark>
   );
 }
 
@@ -249,25 +282,20 @@ function PointedSymbol({
   );
 }
 
-export function CaesarCipher() {
-  // The first section encrypts the message; the next one shows the receiver
-  // shifting the encrypted message back.
-  const decrypting = useScroller().activeSection >= 1;
-  const message = useAtomValue(messageAtom).toUpperCase();
-  const encryptShift = useAtomValue(shiftAtom);
-  const decryptShift = useAtomValue(decryptShiftAtom);
-  const plainText = decrypting ? encrypt(message, encryptShift) : message;
-  const shift = decrypting ? decryptShift : encryptShift;
-  const cipherText = encrypt(plainText, shift);
-  // The receiver has found the shift that undoes the sender's.
-  const solved = decrypting && isUndone(encryptShift, decryptShift);
-
-  // The message character being hovered or focused, if any. The pointer turns
-  // to it so the wheel shows that pair; otherwise it rests on A and 0.
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const activeChar = activeIndex === null ? undefined : plainText[activeIndex];
-  const activeCipherChar = activeIndex === null ? undefined : cipherText[activeIndex];
-  const faded = activeIndex !== null;
+/**
+ * The Caesar wheel turned to `shift`. The pointer turns to the active pair, if
+ * any, fading the rest; otherwise it rests on A and 0.
+ */
+function CaesarWheel({
+  shift,
+  activeChar,
+  activeCipherChar,
+}: {
+  shift: number;
+  activeChar?: string;
+  activeCipherChar?: string;
+}) {
+  const faded = activeChar !== undefined;
   const letterIndex = activeChar ? ALPHABET.indexOf(activeChar) : -1;
   const digitIndex = activeChar ? DIGITS.indexOf(activeChar) : -1;
   const pointerTarget =
@@ -284,114 +312,183 @@ export function CaesarCipher() {
   const lineY = useTransform([pointer, lineLength], ([a, r]: number[]) => polar(a, r).y);
 
   return (
+  <svg
+      aria-label={`Caesar cipher wheel with a shift of ${shift}: A becomes ${ALPHABET[mod(shift, ALPHABET.length)]} and 0 becomes ${DIGITS[mod(shift, DIGITS.length)]}`}
+      className="block w-full max-w-[500px] h-auto aspect-square overflow-visible font-medium select-none"
+      role="img"
+      viewBox={`0 0 ${SIZE} ${SIZE}`}
+    >
+      {/* A gray band under each shifted ring, as wide as the gap between them. */}
+      <circle cx={CENTER} cy={CENTER} r={40} className="fill-none stroke-gray-3" strokeWidth={12.5} />
+      <circle cx={CENTER} cy={CENTER} r={15} className="fill-none stroke-gray-3" strokeWidth={12.5} />
+
+      {/* Letters: plain outside, shifted inside. */}
+      <Ring symbols={ALPHABET} radius={53} dotRadius={3.8} fontSize={4} variant="dark" faded={faded} keep={activeChar} />
+      <Ring symbols={ALPHABET} radius={40} dotRadius={3.2} fontSize={3.6} variant="light" angle={letterAngle} faded={faded} keep={activeCipherChar} />
+
+      {/* Digits: the same, on two smaller rings in the middle. */}
+      <Ring symbols={DIGITS} radius={27} dotRadius={3.4} fontSize={3.6} variant="dark" faded={faded} keep={activeChar} />
+      <Ring symbols={DIGITS} radius={15} dotRadius={2.8} fontSize={3.2} variant="light" angle={digitAngle} faded={faded} keep={activeCipherChar} />
+
+      {/* The pointer: from the center out through the pair it points at. It
+          sits over every ring, and the highlighted pair is drawn again on
+          top of it, so the line runs over faded chips and under the pair. */}
+      <motion.line x1={CENTER} y1={CENTER} x2={lineX} y2={lineY} className="stroke-gray-12" strokeWidth={0.5} />
+      <circle cx={CENTER} cy={CENTER} r={1.5} className="fill-gray-12" />
+      {showLetterPair && (
+        <>
+          <PointedSymbol char={letterIndex >= 0 ? ALPHABET[letterIndex] : "A"} pointer={pointer} radius={53} dotRadius={3.8} fontSize={4} />
+          <Lens symbols={ALPHABET} radius={40} dotRadius={3.2} fontSize={3.6} variant="light" angle={letterAngle} pointer={pointer} />
+        </>
+      )}
+      {showDigitPair && (
+        <>
+          <PointedSymbol char={digitIndex >= 0 ? DIGITS[digitIndex] : "0"} pointer={pointer} radius={27} dotRadius={3.4} fontSize={3.6} />
+          <Lens symbols={DIGITS} radius={15} dotRadius={2.8} fontSize={3.2} variant="light" angle={digitAngle} pointer={pointer} />
+        </>
+      )}
+    </svg>
+  );
+}
+
+export function CaesarCipher() {
+  // The first section encrypts the message; the next one shows the receiver
+  // shifting the encrypted message back.
+  const decrypting = useScroller().activeSection >= 1;
+  const message = useAtomValue(messageAtom).toUpperCase();
+  const encryptShift = useAtomValue(shiftAtom);
+  const decryptShift = useAtomValue(decryptShiftAtom);
+  const plainText = decrypting ? encrypt(message, encryptShift) : message;
+  const shift = decrypting ? decryptShift : encryptShift;
+  const cipherText = encrypt(plainText, shift);
+  // The receiver has found the shift that undoes the sender's.
+  const solved = decrypting && isUndone(encryptShift, decryptShift);
+
+  // The message character being hovered or focused, if any. The wheel points
+  // at its pair; otherwise it rests on A and 0.
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+
+  return (
     <div className="grid gap-y-8 justify-items-center w-full">
-      <svg
-        aria-label={`Caesar cipher wheel with a shift of ${shift}: A becomes ${ALPHABET[mod(shift, ALPHABET.length)]} and 0 becomes ${DIGITS[mod(shift, DIGITS.length)]}`}
-        className="block w-full max-w-[500px] h-auto aspect-square overflow-visible font-medium select-none"
-        role="img"
-        viewBox={`0 0 ${SIZE} ${SIZE}`}
-      >
-        {/* A gray band under each shifted ring, as wide as the gap between them. */}
-        <circle cx={CENTER} cy={CENTER} r={40} className="fill-none stroke-gray-3" strokeWidth={12.5} />
-        <circle cx={CENTER} cy={CENTER} r={15} className="fill-none stroke-gray-3" strokeWidth={12.5} />
+      <CaesarWheel
+        shift={shift}
+        activeChar={activeIndex === null ? undefined : plainText[activeIndex]}
+        activeCipherChar={activeIndex === null ? undefined : cipherText[activeIndex]}
+      />
 
-        {/* Letters: plain outside, shifted inside. */}
-        <Ring symbols={ALPHABET} radius={53} dotRadius={3.8} fontSize={4} variant="dark" faded={faded} keep={activeChar} />
-        <Ring symbols={ALPHABET} radius={40} dotRadius={3.2} fontSize={3.6} variant="light" angle={letterAngle} faded={faded} keep={activeCipherChar} />
+      <PairRow
+        plainText={plainText}
+        cipherText={cipherText}
+        activeIndex={activeIndex}
+        setActiveIndex={setActiveIndex}
+        solved={solved}
+      />
+    </div>
+  );
+}
 
-        {/* Digits: the same, on two smaller rings in the middle. */}
-        <Ring symbols={DIGITS} radius={27} dotRadius={3.4} fontSize={3.6} variant="dark" faded={faded} keep={activeChar} />
-        <Ring symbols={DIGITS} radius={15} dotRadius={2.8} fontSize={3.2} variant="light" angle={digitAngle} faded={faded} keep={activeCipherChar} />
-
-        {/* The pointer: from the center out through the pair it points at. It
-            sits over every ring, and the highlighted pair is drawn again on
-            top of it, so the line runs over faded chips and under the pair. */}
-        <motion.line x1={CENTER} y1={CENTER} x2={lineX} y2={lineY} className="stroke-gray-12" strokeWidth={0.5} />
-        <circle cx={CENTER} cy={CENTER} r={1.5} className="fill-gray-12" />
-        {showLetterPair && (
-          <>
-            <PointedSymbol char={letterIndex >= 0 ? ALPHABET[letterIndex] : "A"} pointer={pointer} radius={53} dotRadius={3.8} fontSize={4} />
-            <Lens symbols={ALPHABET} radius={40} dotRadius={3.2} fontSize={3.6} variant="light" angle={letterAngle} pointer={pointer} />
-          </>
-        )}
-        {showDigitPair && (
-          <>
-            <PointedSymbol char={digitIndex >= 0 ? DIGITS[digitIndex] : "0"} pointer={pointer} radius={27} dotRadius={3.4} fontSize={3.6} />
-            <Lens symbols={DIGITS} radius={15} dotRadius={2.8} fontSize={3.2} variant="light" angle={digitAngle} pointer={pointer} />
-          </>
-        )}
-      </svg>
-
-      {/* Moving between pairs keeps the pointer on the last one; it goes back
-          to A and 0 only once the mouse leaves the message entirely. */}
-      <div
-        className="flex flex-wrap justify-center gap-x-4 gap-y-6 font-medium text-sm sm:text-base max-w-[500px]"
-        onMouseLeave={() => setActiveIndex(null)}
-      >
-        {toWords(plainText).map(({ word, start }) => (
-          <span key={start} className="flex gap-1">
-            {[...word].map((char, offset) => {
-              const index = start + offset;
-              const active = index === activeIndex;
-              return (
-                // biome-ignore lint/a11y/noNoninteractiveTabindex: focusing a pair shows it on the wheel
+/**
+ * The message, one column per character: the character above, what it becomes
+ * below. Hovering or focusing a column picks that pair out on the wheel.
+ */
+function PairRow({
+  plainText,
+  cipherText,
+  activeIndex,
+  setActiveIndex,
+  solved = false,
+  keyText,
+}: {
+  plainText: string;
+  cipherText: string;
+  activeIndex: number | null;
+  setActiveIndex: Dispatch<SetStateAction<number | null>>;
+  solved?: boolean;
+  /** A key letter to show above each character, if the shift varies. */
+  keyText?: string;
+}) {
+  const faded = activeIndex !== null;
+  // Moving between pairs keeps the pointer on the last one; it goes back to
+  // the resting pair only once the mouse leaves the message entirely.
+  return (
+    <div
+      className={`flex flex-wrap justify-center gap-x-4 font-medium text-sm sm:text-base max-w-[500px] ${
+        keyText ? "gap-y-12 pt-6" : "gap-y-6"
+      }`}
+      onMouseLeave={() => setActiveIndex(null)}
+    >
+      {toWords(plainText).map(({ word, start }) => (
+        <span key={start} className="flex gap-1">
+          {[...word].map((char, offset) => {
+            const index = start + offset;
+            const active = index === activeIndex;
+            return (
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: focusing a pair shows it on the wheel
+              <span
+                // biome-ignore lint/suspicious/noArrayIndexKey: characters repeat
+                key={offset}
+                tabIndex={0}
+                aria-label={`${char} becomes ${cipherText[index]}${keyText ? ` with key letter ${keyText[index]}` : ""}`}
+                onMouseEnter={() => setActiveIndex(index)}
+                onFocus={() => setActiveIndex(index)}
+                onBlur={() => setActiveIndex((current) => (current === index ? null : current))}
+                className="relative grid gap-y-2.5 rounded-full cursor-default outline-offset-4 focus-visible:outline-2 focus-visible:outline-blue-8"
+              >
+                {keyText && (
+                  <span
+                    className={`absolute bottom-full mb-1.5 inset-x-0 text-center text-xs ${
+                      active ? "text-gray-12" : faded ? "text-gray-8" : "text-gray-11"
+                    }`}
+                  >
+                    {keyText[index]}
+                  </span>
+                )}
+                {/* Joins the active pair, like the pointer on the wheel. */}
+                {active && (
+                  <span className="absolute left-1/2 -translate-x-1/2 inset-y-3.5 sm:inset-y-4 w-[1.5px] bg-gray-12" />
+                )}
                 <span
-                  // biome-ignore lint/suspicious/noArrayIndexKey: characters repeat
-                  key={offset}
-                  tabIndex={0}
-                  aria-label={`${char} becomes ${cipherText[index]}`}
-                  onMouseEnter={() => setActiveIndex(index)}
-                  onFocus={() => setActiveIndex(index)}
-                  onBlur={() => setActiveIndex((current) => (current === index ? null : current))}
-                  className="relative grid gap-y-2.5 rounded-full cursor-default outline-offset-4 focus-visible:outline-2 focus-visible:outline-blue-8"
+                  className={`relative grid place-items-center size-7 sm:size-8 rounded-full ${
+                    active
+                      ? "bg-gray-12 text-gray-1"
+                      : faded
+                        ? "bg-gray-4 text-gray-9"
+                        : "bg-gray-3 ring ring-border"
+                  }`}
                 >
-                  {/* Joins the active pair, like the pointer on the wheel. */}
-                  {active && (
-                    <span className="absolute left-1/2 -translate-x-1/2 inset-y-3.5 sm:inset-y-4 w-[1.5px] bg-gray-12" />
-                  )}
-                  <span
-                    className={`relative grid place-items-center size-7 sm:size-8 rounded-full ${
-                      active
-                        ? "bg-gray-12 text-gray-1"
-                        : faded
-                          ? "bg-gray-4 text-gray-9"
-                          : "bg-gray-3 ring ring-border"
-                    }`}
-                  >
-                    {char}
-                  </span>
-                  <span
-                    className={`relative size-7 sm:size-8 rounded-full overflow-hidden ${
-                      active
-                        ? "bg-blue-9 text-white ring-2 ring-gray-12"
-                        : faded
-                          ? "bg-gray-4 text-gray-9"
-                          : solved
-                            ? "bg-blue-9 text-white"
-                            : "bg-surface ring ring-border"
-                    }`}
-                  >
-                    {/* A new shift slides the old letter out to the left and
-                        the new one in from the right. */}
-                    <AnimatePresence initial={false}>
-                      <motion.span
-                        key={cipherText[index]}
-                        className="absolute inset-0 grid place-items-center"
-                        initial={{ x: "100%", opacity: 0 }}
-                        animate={{ x: 0, opacity: 1 }}
-                        exit={{ x: "-100%", opacity: 0 }}
-                        transition={{ duration: 0.2, ease: "easeOut" }}
-                      >
-                        {cipherText[index]}
-                      </motion.span>
-                    </AnimatePresence>
-                  </span>
+                  {char}
                 </span>
-              );
-            })}
-          </span>
-        ))}
-      </div>
+                <span
+                  className={`relative size-7 sm:size-8 rounded-full overflow-hidden ${
+                    active
+                      ? "bg-blue-9 text-white ring-2 ring-gray-12"
+                      : faded
+                        ? "bg-gray-4 text-gray-9"
+                        : solved
+                          ? "bg-blue-9 text-white"
+                          : "bg-surface ring ring-border"
+                  }`}
+                >
+                  {/* A new shift slides the old letter out to the left and
+                      the new one in from the right. */}
+                  <AnimatePresence initial={false}>
+                    <motion.span
+                      key={cipherText[index]}
+                      className="absolute inset-0 grid place-items-center"
+                      initial={{ x: "100%", opacity: 0 }}
+                      animate={{ x: 0, opacity: 1 }}
+                      exit={{ x: "-100%", opacity: 0 }}
+                      transition={{ duration: 0.2, ease: "easeOut" }}
+                    >
+                      {cipherText[index]}
+                    </motion.span>
+                  </AnimatePresence>
+                </span>
+              </span>
+            );
+          })}
+        </span>
+      ))}
     </div>
   );
 }
@@ -507,4 +604,261 @@ function ShiftSlider({
       </div>
     </Slider.Root>
   );
+}
+
+// A fixed starting key, so the server and the browser draw the same wheel.
+const INITIAL_KEY = { letters: "QWERTYUIOPASDFGHJKLZXCVBNM", digits: "7395028164" };
+
+type SubstitutionKey = typeof INITIAL_KEY;
+
+function shuffle(symbols: string) {
+  const chars = [...symbols];
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
+}
+
+function substitute(text: string, key: SubstitutionKey) {
+  return [...text]
+    .map((char) => {
+      const letter = ALPHABET.indexOf(char);
+      if (letter >= 0) return key.letters[letter];
+      const digit = DIGITS.indexOf(char);
+      if (digit >= 0) return key.digits[digit];
+      return char;
+    })
+    .join("");
+}
+
+/**
+ * The angle of each symbol of a key around its ring. When the key changes,
+ * each symbol springs the short way round to its new slot.
+ */
+function useSlotAngles(key: string) {
+  const step = 360 / key.length;
+  const [angles] = useState(
+    () => new Map([...key].map((char, slot) => [char, motionValue(slot * step)])),
+  );
+  useEffect(() => {
+    const animations = [...key].map((char, slot) => {
+      const angle = angles.get(char) as MotionValue<number>;
+      const current = angle.get();
+      return animate(angle, current + mod(slot * step - current + 180, 360) - 180, {
+        type: "spring",
+        ...SPRING,
+      });
+    });
+    return () => {
+      for (const animation of animations) animation.stop();
+    };
+  }, [angles, key, step]);
+  return angles;
+}
+
+// The key's symbols: white dots outlined in black, like the line joining each pair.
+const KEY_STYLES = { dot: "fill-surface stroke-gray-12", text: "fill-gray-12" };
+
+/** A scrambled ring: each symbol sits at its own angle rather than an even step. */
+function KeyRing({
+  symbols,
+  angles,
+  radius,
+  faded = false,
+  keep,
+  ...symbol
+}: Omit<RingProps, "angle" | "variant"> & { angles: Map<string, MotionValue<number>> }) {
+  return (
+    <g>
+      {[...symbols].map((char) => (
+        <Orbiting key={char} offset={0} radius={radius} angle={angles.get(char) as MotionValue<number>}>
+          <Symbol
+            char={char}
+            styles={faded && char !== keep ? FADED_STYLES.light : KEY_STYLES}
+            strokeWidth={0.5}
+            {...symbol}
+          />
+        </Orbiting>
+      ))}
+    </g>
+  );
+}
+
+/**
+ * One line per pair, from each plain symbol out to the slot holding its
+ * substitute. The lines stay put; a shuffle moves the substitutes along them.
+ */
+function PairLines({
+  symbols,
+  from,
+  to,
+  faded,
+  keep,
+}: {
+  symbols: string;
+  from: number;
+  to: number;
+  faded: boolean;
+  keep?: string;
+}) {
+  const step = 360 / symbols.length;
+  return (
+    <g>
+      {[...symbols].map((char, index) => {
+        const start = polar(index * step, from);
+        const end = polar(index * step, to);
+        const muted = faded && char !== keep;
+        return (
+          <g key={char}>
+            <line
+              x1={start.x}
+              y1={start.y}
+              x2={end.x}
+              y2={end.y}
+              className={muted ? "stroke-gray-6" : "stroke-gray-12"}
+              strokeWidth={0.5}
+            />
+            {/* Marks the slot, visible while its substitute is away. */}
+            <circle cx={end.x} cy={end.y} r={0.8} className={muted ? "fill-gray-6" : "fill-gray-12"} />
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/**
+ * The Caesar wheel, but with the inner rings scrambled instead of turned: each
+ * letter and digit can stand for any other, not just the one a fixed distance
+ * along.
+ */
+export function SubstitutionCipher() {
+  const [key, setKey] = useState(INITIAL_KEY);
+  const plainText = useAtomValue(messageAtom).toUpperCase();
+  const cipherText = substitute(plainText, key);
+  const letterAngles = useSlotAngles(key.letters);
+  const digitAngles = useSlotAngles(key.digits);
+
+  // Hovering or focusing a character fades every pair but its own.
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const activeChar = activeIndex === null ? undefined : plainText[activeIndex];
+  const activeCipherChar = activeIndex === null ? undefined : cipherText[activeIndex];
+  const faded = activeIndex !== null;
+
+  return (
+    <div className="grid gap-y-8 justify-items-center w-full">
+      <svg
+        aria-label={`Substitution cipher wheel: ${[...ALPHABET, ...DIGITS]
+          .map((char) => `${char} becomes ${substitute(char, key)}`)
+          .join(", ")}`}
+        className="block w-full max-w-[500px] h-auto aspect-square overflow-visible font-medium select-none"
+        role="img"
+        viewBox={`0 0 ${SIZE} ${SIZE}`}
+      >
+        <circle cx={CENTER} cy={CENTER} r={40} className="fill-none stroke-gray-3" strokeWidth={12.5} />
+        <circle cx={CENTER} cy={CENTER} r={15} className="fill-none stroke-gray-3" strokeWidth={12.5} />
+
+        {/* A line from each plain symbol to the one it becomes, under the
+            chips. */}
+        <PairLines symbols={ALPHABET} from={53} to={40} faded={faded} keep={activeChar} />
+        <PairLines symbols={DIGITS} from={27} to={15} faded={faded} keep={activeChar} />
+
+        <Ring symbols={ALPHABET} radius={53} dotRadius={3.8} fontSize={4} variant="dark" faded={faded} keep={activeChar} />
+        <KeyRing symbols={key.letters} angles={letterAngles} radius={40} dotRadius={3.2} fontSize={3.6} faded={faded} keep={activeCipherChar} />
+        <Ring symbols={DIGITS} radius={27} dotRadius={3.4} fontSize={3.6} variant="dark" faded={faded} keep={activeChar} />
+        <KeyRing symbols={key.digits} angles={digitAngles} radius={15} dotRadius={2.8} fontSize={3.2} faded={faded} keep={activeCipherChar} />
+
+      </svg>
+
+      <PairRow
+        plainText={plainText}
+        cipherText={cipherText}
+        activeIndex={activeIndex}
+        setActiveIndex={setActiveIndex}
+      />
+
+      <button
+        type="button"
+        onClick={() =>
+          setKey((current) => ({ letters: shuffle(current.letters), digits: shuffle(current.digits) }))
+        }
+        className="h-8 px-3 rounded-md bg-gray-3 ring ring-border text-sm hover:bg-gray-4 focus-visible:outline-2 focus-visible:outline-blue-8"
+      >
+        Shuffle key
+      </button>
+    </div>
+  );
+}
+
+// A fixed starting key, so the server and the browser agree.
+const INITIAL_VIGENERE_KEY = "LEMON";
+const VIGENERE_KEY_LENGTH = INITIAL_VIGENERE_KEY.length;
+
+/**
+ * The key letter for each character of `text`: the key repeated over the
+ * letters and digits, skipping everything else.
+ */
+function spreadKey(text: string, key: string) {
+  let next = 0;
+  return [...text]
+    .map((char) => (ALPHABET.includes(char) || DIGITS.includes(char) ? key[next++ % key.length] : " "))
+    .join("");
+}
+
+function vigenere(text: string, keyText: string) {
+  return [...text].map((char, index) => encrypt(char, ALPHABET.indexOf(keyText[index]))).join("");
+}
+
+function randomKey() {
+  return Array.from({ length: VIGENERE_KEY_LENGTH }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join("");
+}
+
+/**
+ * The Caesar wheel with a different shift for each character, read off a
+ * repeating key: A shifts by 0, B by 1, and so on. Hovering a character turns
+ * the wheel to its shift.
+ */
+export function VigenereCipher() {
+  const [key, setKey] = useState(INITIAL_VIGENERE_KEY);
+  const plainText = useAtomValue(messageAtom).toUpperCase();
+  const keyText = spreadKey(plainText, key);
+  const cipherText = vigenere(plainText, keyText);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  // At rest the wheel shows the key's first letter.
+  const keyLetter = activeIndex === null ? key[0] : keyText[activeIndex];
+  const shift = ALPHABET.indexOf(keyLetter);
+
+  return (
+    <div className="grid gap-y-8 justify-items-center w-full">
+      <CaesarWheel
+        shift={Math.max(shift, 0)}
+        activeChar={activeIndex === null ? undefined : plainText[activeIndex]}
+        activeCipherChar={activeIndex === null ? undefined : cipherText[activeIndex]}
+      />
+      <p className="text-sm text-gray-11">
+        Key letter <span className="font-medium text-gray-12">{keyLetter}</span>: shift by{" "}
+        <span className="font-medium text-gray-12 tabular-nums">{Math.max(shift, 0)}</span>
+      </p>
+      <PairRow
+        plainText={plainText}
+        cipherText={cipherText}
+        keyText={keyText}
+        activeIndex={activeIndex}
+        setActiveIndex={setActiveIndex}
+      />
+      <button
+        type="button"
+        onClick={() => setKey(randomKey())}
+        className="h-8 px-3 rounded-md bg-gray-3 ring ring-border text-sm hover:bg-gray-4 focus-visible:outline-2 focus-visible:outline-blue-8"
+      >
+        New key
+      </button>
+    </div>
+  );
+}
+
+/** The figure for the stronger ciphers: a substitution, then Vigenère. */
+export function StrongerCiphers() {
+  return useScroller().activeSection >= 1 ? <VigenereCipher /> : <SubstitutionCipher />;
 }
