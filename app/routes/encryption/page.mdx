@@ -13,19 +13,7 @@ We want to turn our message into a secret code that only we and the receiver kno
 
 <Scroller figure={<CaesarCipher />}>
 
-The Caesar cipher works by shifting each letter and number a fixed number of spaces.
-
-For numbers, we'll add some constant number—2, for example—looping them around to 0 once it exceeds 9:
-
-```
-1 → 3
-2 → 4
-...
-8 → 0
-9 → 1
-```
-
-For letters, we'll shift them along their position in the alphabet by the same constant number:
+The Caesar cipher works by shifting each letter a fixed number of spaces along the alphabet—2, for example—looping back around to A once it passes Z:
 
 ```
 A → C
@@ -35,7 +23,7 @@ Y → A
 Z → B
 ```
 
-Encrypting the address `123 NOT A NUMBER` through this cipher, for example, creates `345 PQV C PWODGT`.
+Encrypting `NOT A NUMBER` through this cipher, for example, creates `PQV C PWODGT`.
 
 <CaesarControls />
 
@@ -43,7 +31,7 @@ In this cipher, the **encryption key**—the value needed to decode the message�
 
 ---
 
-The receiver can now read the original message by shifting each number and letter back by the same amount:
+The receiver can now read the original message by shifting each letter back by the same amount:
 
 <CaesarDecryptControls />
 

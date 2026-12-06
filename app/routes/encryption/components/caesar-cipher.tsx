@@ -15,13 +15,11 @@ import { useIsSectionActive, useScroller } from "~/components/article/scroller";
 import { playLockTicks } from "./lock-tick";
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-const DIGITS = "0123456789";
 const LETTER_STEP = 360 / ALPHABET.length;
-const DIGIT_STEP = 360 / DIGITS.length;
 const SIZE = 120;
 const CENTER = SIZE / 2;
 
-const messageAtom = atom("123 Not a Number");
+const messageAtom = atom("Not a Number");
 const shiftAtom = atom(2);
 // The receiver's shift, counted backwards from 0 to -25.
 const decryptShiftAtom = atom(0);
@@ -32,10 +30,9 @@ function mod(n: number, m: number) {
   return ((n % m) + m) % m;
 }
 
-/** Whether shifting back by `decryptShift` gets every letter and digit back. */
+/** Whether shifting back by `decryptShift` gets every letter back. */
 function isUndone(encryptShift: number, decryptShift: number) {
-  const total = encryptShift + decryptShift;
-  return mod(total, ALPHABET.length) === 0 && mod(total, DIGITS.length) === 0;
+  return mod(encryptShift + decryptShift, ALPHABET.length) === 0;
 }
 
 function shiftWithin(symbols: string, char: string, shift: number) {
@@ -45,12 +42,7 @@ function shiftWithin(symbols: string, char: string, shift: number) {
 
 function encrypt(text: string, shift: number) {
   return [...text.toUpperCase()]
-    .map(
-      (char) =>
-        shiftWithin(ALPHABET, char, shift) ??
-        shiftWithin(DIGITS, char, shift) ??
-        char,
-    )
+    .map((char) => shiftWithin(ALPHABET, char, shift) ?? char)
     .join("");
 }
 
@@ -284,7 +276,7 @@ function PointedSymbol({
 
 /**
  * The Caesar wheel turned to `shift`. The pointer turns to the active pair, if
- * any, fading the rest; otherwise it rests on A and 0.
+ * any, fading the rest; otherwise it rests on A.
  */
 function CaesarWheel({
   shift,
@@ -297,38 +289,26 @@ function CaesarWheel({
 }) {
   const faded = activeChar !== undefined;
   const letterIndex = activeChar ? ALPHABET.indexOf(activeChar) : -1;
-  const digitIndex = activeChar ? DIGITS.indexOf(activeChar) : -1;
-  const pointerTarget =
-    letterIndex >= 0 ? letterIndex * LETTER_STEP : digitIndex >= 0 ? digitIndex * DIGIT_STEP : 0;
-  const pointer = useJumpingValue(pointerTarget);
-  // A digit's pair sits on the inner rings, so the line stops at the digits.
-  const lineLength = useJumpingValue(digitIndex >= 0 ? 27 : 53);
+  const pointer = useJumpingValue(Math.max(letterIndex, 0) * LETTER_STEP);
   const letterAngle = useFollowingSpring(-shift * LETTER_STEP);
-  const digitAngle = useFollowingSpring(-shift * DIGIT_STEP);
-  // The pair on each kind of ring stays highlighted unless the other kind is active.
+  // The pair stays highlighted unless a non-letter, like a space, is active.
   const showLetterPair = !faded || letterIndex >= 0;
-  const showDigitPair = !faded || digitIndex >= 0;
-  const lineX = useTransform([pointer, lineLength], ([a, r]: number[]) => polar(a, r).x);
-  const lineY = useTransform([pointer, lineLength], ([a, r]: number[]) => polar(a, r).y);
+  const lineX = useTransform(pointer, (a) => polar(a, 53).x);
+  const lineY = useTransform(pointer, (a) => polar(a, 53).y);
 
   return (
   <svg
-      aria-label={`Caesar cipher wheel with a shift of ${shift}: A becomes ${ALPHABET[mod(shift, ALPHABET.length)]} and 0 becomes ${DIGITS[mod(shift, DIGITS.length)]}`}
+      aria-label={`Caesar cipher wheel with a shift of ${shift}: A becomes ${ALPHABET[mod(shift, ALPHABET.length)]}`}
       className="block w-full max-w-[500px] h-auto aspect-square overflow-visible font-medium select-none"
       role="img"
       viewBox={`0 0 ${SIZE} ${SIZE}`}
     >
-      {/* A gray band under each shifted ring, as wide as the gap between them. */}
+      {/* A gray band under the shifted ring, as wide as the gap between the rings. */}
       <circle cx={CENTER} cy={CENTER} r={40} className="fill-none stroke-gray-3" strokeWidth={12.5} />
-      <circle cx={CENTER} cy={CENTER} r={15} className="fill-none stroke-gray-3" strokeWidth={12.5} />
 
       {/* Letters: plain outside, shifted inside. */}
       <Ring symbols={ALPHABET} radius={53} dotRadius={3.8} fontSize={4} variant="dark" faded={faded} keep={activeChar} />
       <Ring symbols={ALPHABET} radius={40} dotRadius={3.2} fontSize={3.6} variant="light" angle={letterAngle} faded={faded} keep={activeCipherChar} />
-
-      {/* Digits: the same, on two smaller rings in the middle. */}
-      <Ring symbols={DIGITS} radius={27} dotRadius={3.4} fontSize={3.6} variant="dark" faded={faded} keep={activeChar} />
-      <Ring symbols={DIGITS} radius={15} dotRadius={2.8} fontSize={3.2} variant="light" angle={digitAngle} faded={faded} keep={activeCipherChar} />
 
       {/* The pointer: from the center out through the pair it points at. It
           sits over every ring, and the highlighted pair is drawn again on
@@ -339,12 +319,6 @@ function CaesarWheel({
         <>
           <PointedSymbol char={letterIndex >= 0 ? ALPHABET[letterIndex] : "A"} pointer={pointer} radius={53} dotRadius={3.8} fontSize={4} />
           <Lens symbols={ALPHABET} radius={40} dotRadius={3.2} fontSize={3.6} variant="light" angle={letterAngle} pointer={pointer} />
-        </>
-      )}
-      {showDigitPair && (
-        <>
-          <PointedSymbol char={digitIndex >= 0 ? DIGITS[digitIndex] : "0"} pointer={pointer} radius={27} dotRadius={3.4} fontSize={3.6} />
-          <Lens symbols={DIGITS} radius={15} dotRadius={2.8} fontSize={3.2} variant="light" angle={digitAngle} pointer={pointer} />
         </>
       )}
     </svg>
@@ -365,7 +339,7 @@ export function CaesarCipher() {
   const solved = decrypting && isUndone(encryptShift, decryptShift);
 
   // The message character being hovered or focused, if any. The wheel points
-  // at its pair; otherwise it rests on A and 0.
+  // at its pair; otherwise it rests on A.
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
   return (
@@ -607,7 +581,7 @@ function ShiftSlider({
 }
 
 // A fixed starting key, so the server and the browser draw the same wheel.
-const INITIAL_KEY = { letters: "QWERTYUIOPASDFGHJKLZXCVBNM", digits: "7395028164" };
+const INITIAL_KEY = { letters: "QWERTYUIOPASDFGHJKLZXCVBNM" };
 
 type SubstitutionKey = typeof INITIAL_KEY;
 
@@ -624,10 +598,7 @@ function substitute(text: string, key: SubstitutionKey) {
   return [...text]
     .map((char) => {
       const letter = ALPHABET.indexOf(char);
-      if (letter >= 0) return key.letters[letter];
-      const digit = DIGITS.indexOf(char);
-      if (digit >= 0) return key.digits[digit];
-      return char;
+      return letter >= 0 ? key.letters[letter] : char;
     })
     .join("");
 }
@@ -729,8 +700,8 @@ function PairLines({
 }
 
 /**
- * The Caesar wheel, but with the inner rings scrambled instead of turned: each
- * letter and digit can stand for any other, not just the one a fixed distance
+ * The Caesar wheel, but with the inner ring scrambled instead of turned: each
+ * letter can stand for any other, not just the one a fixed distance
  * along.
  */
 export function SubstitutionCipher() {
@@ -738,7 +709,6 @@ export function SubstitutionCipher() {
   const plainText = useAtomValue(messageAtom).toUpperCase();
   const cipherText = substitute(plainText, key);
   const letterAngles = useSlotAngles(key.letters);
-  const digitAngles = useSlotAngles(key.digits);
 
   // Hovering or focusing a character fades every pair but its own.
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
@@ -749,7 +719,7 @@ export function SubstitutionCipher() {
   return (
     <div className="grid gap-y-8 justify-items-center w-full">
       <svg
-        aria-label={`Substitution cipher wheel: ${[...ALPHABET, ...DIGITS]
+        aria-label={`Substitution cipher wheel: ${[...ALPHABET]
           .map((char) => `${char} becomes ${substitute(char, key)}`)
           .join(", ")}`}
         className="block w-full max-w-[500px] h-auto aspect-square overflow-visible font-medium select-none"
@@ -757,17 +727,13 @@ export function SubstitutionCipher() {
         viewBox={`0 0 ${SIZE} ${SIZE}`}
       >
         <circle cx={CENTER} cy={CENTER} r={40} className="fill-none stroke-gray-3" strokeWidth={12.5} />
-        <circle cx={CENTER} cy={CENTER} r={15} className="fill-none stroke-gray-3" strokeWidth={12.5} />
 
         {/* A line from each plain symbol to the one it becomes, under the
             chips. */}
         <PairLines symbols={ALPHABET} from={53} to={40} faded={faded} keep={activeChar} />
-        <PairLines symbols={DIGITS} from={27} to={15} faded={faded} keep={activeChar} />
 
         <Ring symbols={ALPHABET} radius={53} dotRadius={3.8} fontSize={4} variant="dark" faded={faded} keep={activeChar} />
         <KeyRing symbols={key.letters} angles={letterAngles} radius={40} dotRadius={3.2} fontSize={3.6} faded={faded} keep={activeCipherChar} />
-        <Ring symbols={DIGITS} radius={27} dotRadius={3.4} fontSize={3.6} variant="dark" faded={faded} keep={activeChar} />
-        <KeyRing symbols={key.digits} angles={digitAngles} radius={15} dotRadius={2.8} fontSize={3.2} faded={faded} keep={activeCipherChar} />
 
       </svg>
 
@@ -781,7 +747,7 @@ export function SubstitutionCipher() {
       <button
         type="button"
         onClick={() =>
-          setKey((current) => ({ letters: shuffle(current.letters), digits: shuffle(current.digits) }))
+          setKey((current) => ({ letters: shuffle(current.letters) }))
         }
         className="h-8 px-3 rounded-md bg-gray-3 ring ring-border text-sm hover:bg-gray-4 focus-visible:outline-2 focus-visible:outline-blue-8"
       >
@@ -797,12 +763,12 @@ const VIGENERE_KEY_LENGTH = INITIAL_VIGENERE_KEY.length;
 
 /**
  * The key letter for each character of `text`: the key repeated over the
- * letters and digits, skipping everything else.
+ * letters, skipping everything else.
  */
 function spreadKey(text: string, key: string) {
   let next = 0;
   return [...text]
-    .map((char) => (ALPHABET.includes(char) || DIGITS.includes(char) ? key[next++ % key.length] : " "))
+    .map((char) => (ALPHABET.includes(char) ? key[next++ % key.length] : " "))
     .join("");
 }
 
