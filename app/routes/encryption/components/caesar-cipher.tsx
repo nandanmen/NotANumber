@@ -189,24 +189,39 @@ function Orbiting({
 }
 
 /** A motion value that jumps straight to each new value, without animating. */
-function useJumpingValue(value: number) {
+function useJumpingValue(value: number, enabled = true) {
   const motionValue = useMotionValue(value);
   // Set during render, not in an effect, so anything mounting in the same
   // render (like the pair drawn over the pointer) starts at the new value.
-  if (motionValue.get() !== value) motionValue.jump(value);
+  if (enabled && motionValue.get() !== value) motionValue.jump(value);
   return motionValue;
 }
 
 /**
- * `shift`, unwrapped so each change takes the shorter way around the
- * alphabet: 24 to 2 becomes 24 to 28 (three steps forward) rather than 22 steps
- * back.
+ * `value` on a circle of `period`, unwrapped so each change takes the shorter
+ * way around: shift 24 to 2 becomes 24 to 28 (four steps forward) rather than
+ * 22 steps back.
  */
-function useNearestShift(shift: number) {
-  const last = useRef(shift);
-  const half = ALPHABET.length / 2;
-  last.current += mod(shift - last.current + half, ALPHABET.length) - half;
+function useNearest(value: number, period: number) {
+  const last = useRef(value);
+  const half = period / 2;
+  last.current += mod(value - last.current + half, period) - half;
   return last.current;
+}
+
+/**
+ * The pointer's angle: it jumps straight to `target`, or springs there when
+ * `swing` is on. One motion value either way, so whatever is drawn from it
+ * stays attached as playback starts and stops.
+ */
+function usePointer(target: number, swing: boolean) {
+  const pointer = useJumpingValue(target, !swing);
+  useEffect(() => {
+    if (!swing) return;
+    const animation = animate(pointer, target, { type: "spring", ...SPRING });
+    return () => animation.stop();
+  }, [pointer, target, swing]);
+  return pointer;
 }
 
 /** A spring that follows a changing target. */
@@ -299,17 +314,20 @@ function CaesarWheel({
   activeChar,
   activeCipherChar,
   turnNearestWay = false,
+  animatePointer = false,
 }: {
   shift: number;
   activeChar?: string;
   activeCipherChar?: string;
   /** Turn the shorter way around between shifts, rather than by their difference. */
   turnNearestWay?: boolean;
+  /** Swing the pointer from pair to pair, as when playing, rather than jumping. */
+  animatePointer?: boolean;
 }) {
   const faded = activeChar !== undefined;
   const letterIndex = activeChar ? ALPHABET.indexOf(activeChar) : -1;
-  const pointer = useJumpingValue(Math.max(letterIndex, 0) * LETTER_STEP);
-  const nearestShift = useNearestShift(shift);
+  const pointer = usePointer(useNearest(Math.max(letterIndex, 0) * LETTER_STEP, 360), animatePointer);
+  const nearestShift = useNearest(shift, ALPHABET.length);
   const letterAngle = useFollowingSpring(-(turnNearestWay ? nearestShift : shift) * LETTER_STEP);
   // The pair stays highlighted unless a non-letter, like a space, is active.
   const showLetterPair = !faded || letterIndex >= 0;
@@ -395,6 +413,7 @@ export function CaesarCipher() {
     <div className="grid gap-y-8 justify-items-center w-full">
       <CaesarWheel
         shift={shift}
+        animatePointer={playing}
         activeChar={activeIndex === null ? undefined : plainText[activeIndex]}
         activeCipherChar={activeIndex === null ? undefined : cipherText[activeIndex]}
       />
@@ -917,6 +936,7 @@ export function VigenereCipher() {
       <CaesarWheel
         shift={Math.max(shift, 0)}
         turnNearestWay
+        animatePointer={playing}
         activeChar={activeIndex === null ? undefined : plainText[activeIndex]}
         activeCipherChar={activeIndex === null ? undefined : cipherText[activeIndex]}
       />
