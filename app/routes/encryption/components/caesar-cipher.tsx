@@ -329,6 +329,27 @@ function CaesarWheel({
   );
 }
 
+/**
+ * Steps `playIndex` through the letters of `plainText`, skipping spaces, then
+ * back to null after the last one. Start it by setting `playIndex` to -1.
+ */
+function usePlayback(
+  plainText: string,
+  playIndex: number | null,
+  setPlayIndex: (index: number | null) => void,
+) {
+  useEffect(() => {
+    if (playIndex === null) return;
+    let next = playIndex + 1;
+    while (next < plainText.length && !ALPHABET.includes(plainText[next])) next++;
+    const timeout = setTimeout(
+      () => setPlayIndex(next < plainText.length ? next : null),
+      playIndex < 0 ? 0 : PLAY_STEP_MS,
+    );
+    return () => clearTimeout(timeout);
+  }, [playIndex, plainText, setPlayIndex]);
+}
+
 export function CaesarCipher() {
   // The first section encrypts the message; the next one shows the receiver
   // shifting the encrypted message back.
@@ -346,21 +367,10 @@ export function CaesarCipher() {
   // at its pair; otherwise it rests on A.
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [playIndex, setPlayIndex] = useAtom(playIndexAtom);
+  usePlayback(plainText, playIndex, setPlayIndex);
   const playing = playIndex !== null;
   // While playing, the wheel follows the playback rather than the mouse.
   const activeIndex = playing ? (playIndex >= 0 ? playIndex : null) : hoverIndex;
-
-  // Step to the next letter, skipping spaces, then stop after the last one.
-  useEffect(() => {
-    if (playIndex === null) return;
-    let next = playIndex + 1;
-    while (next < plainText.length && !ALPHABET.includes(plainText[next])) next++;
-    const timeout = setTimeout(
-      () => setPlayIndex(next < plainText.length ? next : null),
-      playIndex < 0 ? 0 : PLAY_STEP_MS,
-    );
-    return () => clearTimeout(timeout);
-  }, [playIndex, plainText, setPlayIndex]);
 
   // Stop playing if the figure moves on to another section.
   useEffect(() => () => setPlayIndex(null), [decrypting, setPlayIndex]);
@@ -506,7 +516,7 @@ export function CaesarControls() {
       <ShiftSlider
         disabled={!active}
         value={shift}
-        action={<PlayButton disabled={!active} />}
+        action={<CaesarPlayButton disabled={!active} />}
         onChange={(next) => {
           playLockTicks(next - shift);
           setShift(next);
@@ -530,7 +540,7 @@ export function CaesarDecryptControls() {
         min={-MAX_SHIFT}
         highlighted={solved}
         max={0}
-        action={<PlayButton disabled={!active} />}
+        action={<CaesarPlayButton disabled={!active} />}
         onChange={(next) => {
           playLockTicks(next - shift);
           setShift(next);
@@ -542,17 +552,38 @@ export function CaesarDecryptControls() {
 
 const MAX_SHIFT = ALPHABET.length - 1;
 
-/** Steps the figure through the message, encoding one character at a time. */
-function PlayButton({ disabled }: { disabled: boolean }) {
+/** The Caesar figure's play button, shared by both of its sections. */
+function CaesarPlayButton({ disabled }: { disabled: boolean }) {
   const [playIndex, setPlayIndex] = useAtom(playIndexAtom);
-  const playing = playIndex !== null;
+  return (
+    <PlayButton
+      disabled={disabled}
+      playing={playIndex !== null}
+      onToggle={() => setPlayIndex(playIndex === null ? -1 : null)}
+    />
+  );
+}
+
+/** Steps the figure through the message, encoding one character at a time. */
+function PlayButton({
+  playing,
+  onToggle,
+  disabled = false,
+  small = false,
+}: {
+  playing: boolean;
+  onToggle: () => void;
+  disabled?: boolean;
+  /** Matches the h-8 buttons under the later figures. */
+  small?: boolean;
+}) {
   return (
     <button
       type="button"
       disabled={disabled}
       aria-label={playing ? "Stop" : "Play"}
-      onClick={() => setPlayIndex(playing ? null : -1)}
-      className="grid place-items-center size-10 rounded-lg bg-gray-3 ring ring-border text-gray-12 hover:bg-gray-4 focus-visible:outline-2 focus-visible:outline-blue-8 disabled:cursor-not-allowed disabled:hover:bg-gray-3"
+      onClick={onToggle}
+      className={`grid place-items-center ${small ? "size-8 rounded-md" : "size-10 rounded-lg"} bg-gray-3 ring ring-border text-gray-12 hover:bg-gray-4 focus-visible:outline-2 focus-visible:outline-blue-8 disabled:cursor-not-allowed disabled:hover:bg-gray-3`}
     >
       <svg viewBox="0 0 16 16" className="size-4 fill-current" aria-hidden="true">
         {playing ? (
@@ -769,8 +800,13 @@ export function SubstitutionCipher() {
   const cipherText = substitute(plainText, key);
   const letterAngles = useSlotAngles(key.letters);
 
-  // Hovering or focusing a character fades every pair but its own.
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  // Hovering or focusing a character fades every pair but its own, as does
+  // playing through the message.
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const [playIndex, setPlayIndex] = useState<number | null>(null);
+  usePlayback(plainText, playIndex, setPlayIndex);
+  const playing = playIndex !== null;
+  const activeIndex = playing ? (playIndex >= 0 ? playIndex : null) : hoverIndex;
   const activeChar = activeIndex === null ? undefined : plainText[activeIndex];
   const activeCipherChar = activeIndex === null ? undefined : cipherText[activeIndex];
   const faded = activeIndex !== null;
@@ -800,18 +836,20 @@ export function SubstitutionCipher() {
         plainText={plainText}
         cipherText={cipherText}
         activeIndex={activeIndex}
-        setActiveIndex={setActiveIndex}
+        setActiveIndex={setHoverIndex}
+        encodedUpTo={playing ? playIndex : undefined}
       />
 
-      <button
-        type="button"
-        onClick={() =>
-          setKey((current) => ({ letters: shuffle(current.letters) }))
-        }
-        className="h-8 px-3 rounded-md bg-gray-3 ring ring-border text-sm hover:bg-gray-4 focus-visible:outline-2 focus-visible:outline-blue-8"
-      >
-        Shuffle key
-      </button>
+      <div className="flex gap-2">
+        <PlayButton small playing={playing} onToggle={() => setPlayIndex(playing ? null : -1)} />
+        <button
+          type="button"
+          onClick={() => setKey((current) => ({ letters: shuffle(current.letters) }))}
+          className="h-8 px-3 rounded-md bg-gray-3 ring ring-border text-sm hover:bg-gray-4 focus-visible:outline-2 focus-visible:outline-blue-8"
+        >
+          Shuffle key
+        </button>
+      </div>
     </div>
   );
 }
@@ -849,7 +887,11 @@ export function VigenereCipher() {
   const plainText = useAtomValue(messageAtom).toUpperCase();
   const keyText = spreadKey(plainText, key);
   const cipherText = vigenere(plainText, keyText);
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const [playIndex, setPlayIndex] = useState<number | null>(null);
+  usePlayback(plainText, playIndex, setPlayIndex);
+  const playing = playIndex !== null;
+  const activeIndex = playing ? (playIndex >= 0 ? playIndex : null) : hoverIndex;
   // At rest the wheel shows the key's first letter.
   const keyLetter = activeIndex === null ? key[0] : keyText[activeIndex];
   const shift = ALPHABET.indexOf(keyLetter);
@@ -870,15 +912,19 @@ export function VigenereCipher() {
         cipherText={cipherText}
         keyText={keyText}
         activeIndex={activeIndex}
-        setActiveIndex={setActiveIndex}
+        setActiveIndex={setHoverIndex}
+        encodedUpTo={playing ? playIndex : undefined}
       />
-      <button
-        type="button"
-        onClick={() => setKey(randomKey())}
-        className="h-8 px-3 rounded-md bg-gray-3 ring ring-border text-sm hover:bg-gray-4 focus-visible:outline-2 focus-visible:outline-blue-8"
-      >
-        New key
-      </button>
+      <div className="flex gap-2">
+        <PlayButton small playing={playing} onToggle={() => setPlayIndex(playing ? null : -1)} />
+        <button
+          type="button"
+          onClick={() => setKey(randomKey())}
+          className="h-8 px-3 rounded-md bg-gray-3 ring ring-border text-sm hover:bg-gray-4 focus-visible:outline-2 focus-visible:outline-blue-8"
+        >
+          New key
+        </button>
+      </div>
     </div>
   );
 }
