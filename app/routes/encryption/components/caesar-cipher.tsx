@@ -23,6 +23,10 @@ const messageAtom = atom("Not a Number");
 const shiftAtom = atom(2);
 // The receiver's shift, counted backwards from 0 to -25.
 const decryptShiftAtom = atom(0);
+// The character the play button has stepped to: -1 just before the first,
+// null when not playing.
+const playIndexAtom = atom<number | null>(null);
+const PLAY_STEP_MS = 700;
 
 const SPRING = { stiffness: 200, damping: 24 };
 
@@ -340,7 +344,26 @@ export function CaesarCipher() {
 
   // The message character being hovered or focused, if any. The wheel points
   // at its pair; otherwise it rests on A.
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const [playIndex, setPlayIndex] = useAtom(playIndexAtom);
+  const playing = playIndex !== null;
+  // While playing, the wheel follows the playback rather than the mouse.
+  const activeIndex = playing ? (playIndex >= 0 ? playIndex : null) : hoverIndex;
+
+  // Step to the next letter, skipping spaces, then stop after the last one.
+  useEffect(() => {
+    if (playIndex === null) return;
+    let next = playIndex + 1;
+    while (next < plainText.length && !ALPHABET.includes(plainText[next])) next++;
+    const timeout = setTimeout(
+      () => setPlayIndex(next < plainText.length ? next : null),
+      playIndex < 0 ? 0 : PLAY_STEP_MS,
+    );
+    return () => clearTimeout(timeout);
+  }, [playIndex, plainText, setPlayIndex]);
+
+  // Stop playing if the figure moves on to another section.
+  useEffect(() => () => setPlayIndex(null), [decrypting, setPlayIndex]);
 
   return (
     <div className="grid gap-y-8 justify-items-center w-full">
@@ -354,8 +377,9 @@ export function CaesarCipher() {
         plainText={plainText}
         cipherText={cipherText}
         activeIndex={activeIndex}
-        setActiveIndex={setActiveIndex}
-        solved={solved}
+        setActiveIndex={setHoverIndex}
+        solved={solved && !playing}
+        encodedUpTo={playing ? playIndex : undefined}
       />
     </div>
   );
@@ -372,6 +396,7 @@ function PairRow({
   setActiveIndex,
   solved = false,
   keyText,
+  encodedUpTo,
 }: {
   plainText: string;
   cipherText: string;
@@ -380,6 +405,8 @@ function PairRow({
   solved?: boolean;
   /** A key letter to show above each character, if the shift varies. */
   keyText?: string;
+  /** While playing, the characters after this one are not encoded yet. */
+  encodedUpTo?: number;
 }) {
   const faded = activeIndex !== null;
   // Moving between pairs keeps the pointer on the last one; it goes back to
@@ -396,6 +423,7 @@ function PairRow({
           {[...word].map((char, offset) => {
             const index = start + offset;
             const active = index === activeIndex;
+            const encoded = encodedUpTo === undefined || index <= encodedUpTo;
             return (
               // biome-ignore lint/a11y/noNoninteractiveTabindex: focusing a pair shows it on the wheel
               <span
@@ -446,16 +474,18 @@ function PairRow({
                   {/* A new shift slides the old letter out to the left and
                       the new one in from the right. */}
                   <AnimatePresence initial={false}>
-                    <motion.span
-                      key={cipherText[index]}
-                      className="absolute inset-0 grid place-items-center"
-                      initial={{ x: "100%", opacity: 0 }}
-                      animate={{ x: 0, opacity: 1 }}
-                      exit={{ x: "-100%", opacity: 0 }}
-                      transition={{ duration: 0.2, ease: "easeOut" }}
-                    >
-                      {cipherText[index]}
-                    </motion.span>
+                    {encoded && (
+                      <motion.span
+                        key={cipherText[index]}
+                        className="absolute inset-0 grid place-items-center"
+                        initial={{ x: "100%", opacity: 0 }}
+                        animate={{ x: 0, opacity: 1 }}
+                        exit={{ x: "-100%", opacity: 0 }}
+                        transition={{ duration: 0.2, ease: "easeOut" }}
+                      >
+                        {cipherText[index]}
+                      </motion.span>
+                    )}
                   </AnimatePresence>
                 </span>
               </span>
@@ -476,6 +506,7 @@ export function CaesarControls() {
       <ShiftSlider
         disabled={!active}
         value={shift}
+        action={<PlayButton disabled={!active} />}
         onChange={(next) => {
           playLockTicks(next - shift);
           setShift(next);
@@ -499,6 +530,7 @@ export function CaesarDecryptControls() {
         min={-MAX_SHIFT}
         highlighted={solved}
         max={0}
+        action={<PlayButton disabled={!active} />}
         onChange={(next) => {
           playLockTicks(next - shift);
           setShift(next);
@@ -510,14 +542,40 @@ export function CaesarDecryptControls() {
 
 const MAX_SHIFT = ALPHABET.length - 1;
 
+/** Steps the figure through the message, encoding one character at a time. */
+function PlayButton({ disabled }: { disabled: boolean }) {
+  const [playIndex, setPlayIndex] = useAtom(playIndexAtom);
+  const playing = playIndex !== null;
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      aria-label={playing ? "Stop" : "Play"}
+      onClick={() => setPlayIndex(playing ? null : -1)}
+      className="grid place-items-center size-10 rounded-lg bg-gray-3 ring ring-border text-gray-12 hover:bg-gray-4 focus-visible:outline-2 focus-visible:outline-blue-8 disabled:cursor-not-allowed disabled:hover:bg-gray-3"
+    >
+      <svg viewBox="0 0 16 16" className="size-4 fill-current" aria-hidden="true">
+        {playing ? (
+          <rect x="3.5" y="3.5" width="9" height="9" rx="1.5" />
+        ) : (
+          <path d="M5 3.2v9.6a.8.8 0 0 0 1.2.7l7.6-4.8a.8.8 0 0 0 0-1.4L6.2 2.5A.8.8 0 0 0 5 3.2Z" />
+        )}
+      </svg>
+    </button>
+  );
+}
+
 function ShiftSlider({
   value,
   min = 0,
   max = MAX_SHIFT,
   disabled = false,
   highlighted = false,
+  action,
   onChange,
 }: {
+  /** A button beside the slider, such as play. */
+  action?: ReactNode;
   /** Turns the value badge blue, e.g. once the right shift is found. */
   highlighted?: boolean;
   value: number;
@@ -540,9 +598,9 @@ function ShiftSlider({
       max={max}
       disabled={disabled}
       step={1}
-      className="grid gap-y-1.5 transition-opacity data-[disabled]:opacity-50"
+      className="grid grid-cols-[1fr_auto] gap-x-2 gap-y-1.5 transition-opacity data-[disabled]:opacity-50"
     >
-      <Slider.Label className="text-sm text-gray-11">Shift</Slider.Label>
+      <Slider.Label className="col-span-2 text-sm text-gray-11">Shift</Slider.Label>
       <Slider.Control className="h-10 p-1 rounded-lg bg-gray-3 ring ring-border touch-none select-none cursor-pointer in-data-[disabled]:cursor-not-allowed">
         {/* Inset by half the handle so the handle stays inside at either end. */}
         <Slider.Track className="relative h-full mx-3.5">
@@ -558,7 +616,8 @@ function ShiftSlider({
           </Slider.Thumb>
         </Slider.Track>
       </Slider.Control>
-      <div className="relative h-7 mx-[1.125rem] text-sm tabular-nums">
+      {action}
+      <div className="col-start-1 relative h-7 mx-[1.125rem] text-sm tabular-nums">
         <span
           className={`absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 text-gray-10 transition-opacity ${nearStart ? "opacity-0" : ""}`}
         >
