@@ -10,7 +10,7 @@ import {
   useSpring,
   useTransform,
 } from "motion/react";
-import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useId, useState } from "react";
+import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useId, useRef, useState } from "react";
 import { useIsSectionActive, useScroller } from "~/components/article/scroller";
 import { playLockTicks } from "./lock-tick";
 
@@ -197,6 +197,18 @@ function useJumpingValue(value: number) {
   return motionValue;
 }
 
+/**
+ * `shift`, unwrapped so each change takes the shorter way around the
+ * alphabet: 24 to 2 becomes 24 to 28 (three steps forward) rather than 22 steps
+ * back.
+ */
+function useNearestShift(shift: number) {
+  const last = useRef(shift);
+  const half = ALPHABET.length / 2;
+  last.current += mod(shift - last.current + half, ALPHABET.length) - half;
+  return last.current;
+}
+
 /** A spring that follows a changing target. */
 function useFollowingSpring(target: number) {
   const value = useSpring(target, SPRING);
@@ -286,15 +298,19 @@ function CaesarWheel({
   shift,
   activeChar,
   activeCipherChar,
+  turnNearestWay = false,
 }: {
   shift: number;
   activeChar?: string;
   activeCipherChar?: string;
+  /** Turn the shorter way around between shifts, rather than by their difference. */
+  turnNearestWay?: boolean;
 }) {
   const faded = activeChar !== undefined;
   const letterIndex = activeChar ? ALPHABET.indexOf(activeChar) : -1;
   const pointer = useJumpingValue(Math.max(letterIndex, 0) * LETTER_STEP);
-  const letterAngle = useFollowingSpring(-shift * LETTER_STEP);
+  const nearestShift = useNearestShift(shift);
+  const letterAngle = useFollowingSpring(-(turnNearestWay ? nearestShift : shift) * LETTER_STEP);
   // The pair stays highlighted unless a non-letter, like a space, is active.
   const showLetterPair = !faded || letterIndex >= 0;
   const lineX = useTransform(pointer, (a) => polar(a, 53).x);
@@ -900,6 +916,7 @@ export function VigenereCipher() {
     <div className="grid gap-y-8 justify-items-center w-full">
       <CaesarWheel
         shift={Math.max(shift, 0)}
+        turnNearestWay
         activeChar={activeIndex === null ? undefined : plainText[activeIndex]}
         activeCipherChar={activeIndex === null ? undefined : cipherText[activeIndex]}
       />
