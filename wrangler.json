@@ -29,5 +29,15 @@
         "PostStore"
       ]
     }
-  ]
+  ],
+  "previews": {
+    "durable_objects": {
+      "bindings": [
+        {
+          "name": "POSTS",
+          "class_name": "PostStore"
+        }
+      ]
+    }
+  }
 }
