@@ -103,19 +103,40 @@ type RingProps = {
   keep?: string;
 };
 
-function Ring({ symbols, radius, angle, variant, faded = false, keep, ...symbol }: RingProps) {
+function Ring({
+  symbols,
+  radius,
+  angle,
+  variant,
+  faded = false,
+  keep,
+  outlined,
+  ...symbol
+}: RingProps & {
+  /** A symbol to outline in black, like the lines. */
+  outlined?: string;
+}) {
   const step = 360 / symbols.length;
   return (
     <g>
-      {[...symbols].map((char, index) => (
-        <Placed key={char} offset={index * step} radius={radius} angle={angle}>
-          <Symbol
-            char={char}
-            styles={(faded && char !== keep ? FADED_STYLES : DOT_STYLES)[variant]}
-            {...symbol}
-          />
-        </Placed>
-      ))}
+      {[...symbols].map((char, index) => {
+        const styles = (faded && char !== keep ? FADED_STYLES : DOT_STYLES)[variant];
+        const outline = char === outlined;
+        return (
+          <Placed key={char} offset={index * step} radius={radius} angle={angle}>
+            <Symbol
+              char={char}
+              styles={
+                outline
+                  ? { ...styles, dot: `${styles.dot.replace("stroke-border", "")} stroke-gray-12` }
+                  : styles
+              }
+              {...symbol}
+              strokeWidth={outline ? 0.5 : symbol.strokeWidth}
+            />
+          </Placed>
+        );
+      })}
     </g>
   );
 }
@@ -305,6 +326,58 @@ function PointedSymbol({
   );
 }
 
+const ARC_RADIUS = 22;
+const ARC_LABEL_RADIUS = 16;
+
+/**
+ * An arc from the top, where a shift of 0 points, round to the inner ring's A,
+ * labelled with the shift it spans. It follows the ring as it turns.
+ */
+function ShiftArc({
+  angle,
+  backward,
+}: {
+  /** How far the inner ring is turned. */
+  angle: MotionValue<number>;
+  /** Whether the shift is negative, turning the ring the other way. */
+  backward: boolean;
+}) {
+  // The turn, kept to the side the shift goes: anticlockwise (negative) for a
+  // positive shift, clockwise for a negative one. Clamped rather than wrapped,
+  // so a spring overshooting 0 on its way back shows no arc, not a full circle.
+  const sweep = useTransform(angle, (a) => (backward ? Math.min(Math.max(a, 0), 360) : Math.max(Math.min(a, 0), -360)));
+  const path = useTransform(sweep, (a) => {
+    // An arc can't end where it starts, so a full turn stops just short.
+    const end = Math.max(-359.99, Math.min(359.99, a));
+    const from = polar(0, ARC_RADIUS);
+    const to = polar(end, ARC_RADIUS);
+    const large = Math.abs(end) > 180 ? 1 : 0;
+    const clockwise = end > 0 ? 1 : 0;
+    return `M ${from.x} ${from.y} A ${ARC_RADIUS} ${ARC_RADIUS} 0 ${large} ${clockwise} ${to.x} ${to.y}`;
+  });
+  const labelX = useTransform(sweep, (a) => polar(a / 2, ARC_LABEL_RADIUS).x);
+  const labelY = useTransform(sweep, (a) => polar(a / 2, ARC_LABEL_RADIUS).y);
+  const label = useTransform(sweep, (a) => {
+    const steps = Math.round(Math.abs(a) / LETTER_STEP) % ALPHABET.length;
+    return backward && steps > 0 ? `−${steps}` : `${steps}`;
+  });
+  return (
+    <>
+      <motion.path d={path} className="fill-none stroke-gray-12" strokeWidth={0.5} />
+      <motion.text
+        x={labelX}
+        y={labelY}
+        textAnchor="middle"
+        dominantBaseline="central"
+        fontSize={3.6}
+        className="fill-gray-12 tabular-nums"
+      >
+        {label}
+      </motion.text>
+    </>
+  );
+}
+
 /**
  * The Caesar wheel turned to `shift`. The pointer turns to the active pair, if
  * any, fading the rest; otherwise it rests on A.
@@ -313,26 +386,25 @@ function CaesarWheel({
   shift,
   activeChar,
   activeCipherChar,
-  turnNearestWay = false,
   animatePointer = false,
 }: {
   shift: number;
   activeChar?: string;
   activeCipherChar?: string;
-  /** Turn the shorter way around between shifts, rather than by their difference. */
-  turnNearestWay?: boolean;
   /** Swing the pointer from pair to pair, as when playing, rather than jumping. */
   animatePointer?: boolean;
 }) {
   const faded = activeChar !== undefined;
   const letterIndex = activeChar ? ALPHABET.indexOf(activeChar) : -1;
   const pointer = usePointer(useNearest(Math.max(letterIndex, 0) * LETTER_STEP, 360), animatePointer);
-  const nearestShift = useNearest(shift, ALPHABET.length);
-  const letterAngle = useFollowingSpring(-(turnNearestWay ? nearestShift : shift) * LETTER_STEP);
+  const letterAngle = useFollowingSpring(-shift * LETTER_STEP);
   // The pair stays highlighted unless a non-letter, like a space, is active.
   const showLetterPair = !faded || letterIndex >= 0;
   const lineX = useTransform(pointer, (a) => polar(a, 53).x);
   const lineY = useTransform(pointer, (a) => polar(a, 53).y);
+  // The inner ring's A, which the ring carries round by the shift.
+  const shiftX = useTransform(letterAngle, (a) => polar(a, 40).x);
+  const shiftY = useTransform(letterAngle, (a) => polar(a, 40).y);
 
   return (
   <svg
@@ -344,9 +416,15 @@ function CaesarWheel({
       {/* A gray band under the shifted ring, as wide as the gap between the rings. */}
       <circle cx={CENTER} cy={CENTER} r={40} className="fill-none stroke-gray-3" strokeWidth={12.5} />
 
+      {/* From the center to the inner A: its angle from the top is the shift.
+          Drawn under the rings, so it ends at the edge of A's chip. */}
+      <motion.line x1={CENTER} y1={CENTER} x2={shiftX} y2={shiftY} className="stroke-gray-12" strokeWidth={0.5} />
+      <ShiftArc angle={letterAngle} backward={shift < 0} />
+
       {/* Letters: plain outside, shifted inside. */}
       <Ring symbols={ALPHABET} radius={53} dotRadius={3.8} fontSize={4} variant="dark" faded={faded} keep={activeChar} />
-      <Ring symbols={ALPHABET} radius={40} dotRadius={3.2} fontSize={3.6} variant="light" angle={letterAngle} faded={faded} keep={activeCipherChar} />
+      {/* The inner A is outlined: the line from the center ends at it. */}
+      <Ring symbols={ALPHABET} radius={40} dotRadius={3.2} fontSize={3.6} variant="light" angle={letterAngle} faded={faded} keep={activeCipherChar} outlined="A" />
 
       {/* The pointer: from the center out through the pair it points at. It
           sits over every ring, and the highlighted pair is drawn again on
@@ -458,13 +536,14 @@ function PairRow({
   // the resting pair only once the mouse leaves the message entirely.
   return (
     <div
-      className={`flex flex-wrap justify-center gap-x-4 font-medium text-sm sm:text-base max-w-[500px] ${
+      className={`flex flex-wrap justify-center gap-x-1 font-medium text-sm sm:text-base max-w-[500px] ${
         keyText ? "gap-y-12 pt-6" : "gap-y-6"
       }`}
       onMouseLeave={() => setActiveIndex(null)}
     >
       {toWords(plainText).map(({ word, start }) => (
-        <span key={start} className="flex gap-1">
+        // Words run together, with no gap for the spaces between them.
+        <span key={start} className="contents">
           {[...word].map((char, offset) => {
             const index = start + offset;
             const active = index === activeIndex;
@@ -507,7 +586,9 @@ function PairRow({
                 </span>
                 <span
                   className={`relative size-7 sm:size-8 rounded-full overflow-hidden ${
-                    active
+                    active && !encoded
+                      ? "bg-surface ring-2 ring-gray-12"
+                      : active
                       ? "bg-blue-9 text-white ring-2 ring-gray-12"
                       : faded
                         ? "bg-gray-4 text-gray-9"
@@ -912,6 +993,48 @@ function randomKey() {
   return Array.from({ length: VIGENERE_KEY_LENGTH }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join("");
 }
 
+/** Where Vigenère playback is: which character, and which half of its step. */
+type VigenereStep = { index: number; phase: "shift" | "match" };
+
+/**
+ * Plays the Vigenère cipher one letter at a time, in two steps each: first the
+ * wheel turns to the letter's shift, then the pointer finds the letter. Start
+ * it at index -1, in the match phase, which holds the wheel at a shift of 0
+ * for a step first.
+ */
+function useVigenerePlayback(
+  plainText: string,
+  step: VigenereStep | null,
+  setStep: (step: VigenereStep | null) => void,
+) {
+  useEffect(() => {
+    if (step === null) return;
+    const timeout = setTimeout(
+      () => {
+        if (step.phase === "shift") {
+          setStep({ index: step.index, phase: "match" });
+          return;
+        }
+        // After the last letter comes one closing step, at index
+        // plainText.length, for the pointer to swing back to A.
+        if (step.index >= plainText.length) {
+          setStep(null);
+          return;
+        }
+        let next = step.index + 1;
+        while (next < plainText.length && !ALPHABET.includes(plainText[next])) next++;
+        setStep(
+          next < plainText.length
+            ? { index: next, phase: "shift" }
+            : { index: plainText.length, phase: "match" },
+        );
+      },
+      PLAY_STEP_MS,
+    );
+    return () => clearTimeout(timeout);
+  }, [step, plainText, setStep]);
+}
+
 /**
  * The Caesar wheel with a different shift for each character, read off a
  * repeating key: A shifts by 0, B by 1, and so on. Hovering a character turns
@@ -923,22 +1046,47 @@ export function VigenereCipher() {
   const keyText = spreadKey(plainText, key);
   const cipherText = vigenere(plainText, keyText);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
-  const [playIndex, setPlayIndex] = useState<number | null>(null);
-  usePlayback(plainText, playIndex, setPlayIndex);
-  const playing = playIndex !== null;
-  const activeIndex = playing ? (playIndex >= 0 ? playIndex : null) : hoverIndex;
-  // At rest the wheel shows the key's first letter.
-  const keyLetter = activeIndex === null ? key[0] : keyText[activeIndex];
+  const [step, setStep] = useState<VigenereStep | null>(null);
+  useVigenerePlayback(plainText, step, setStep);
+  const playing = step !== null;
+  // Before the first letter and after the last, playback picks no character.
+  const activeIndex = playing
+    ? step.index >= 0 && step.index < plainText.length
+      ? step.index
+      : null
+    : hoverIndex;
+  // Each character first has its shift set, then is matched on the wheel.
+  const matching = !playing || step.phase === "match";
+  // While the shift changes, the pointer stays on the previous letter (or at
+  // A before the first), and moves over to the new one once it's matched.
+  let pointedIndex = activeIndex;
+  if (activeIndex !== null && !matching) {
+    let previous = activeIndex - 1;
+    while (previous >= 0 && !ALPHABET.includes(plainText[previous])) previous--;
+    pointedIndex = previous >= 0 ? previous : null;
+  }
+  // With no character picked, the wheel rests where playback last left it, or
+  // at a shift of 0 (key letter A) before it has played. Playback starts at 0.
+  const [restingKeyLetter, setRestingKeyLetter] = useState("A");
+  const playedKeyLetter = step && step.index >= 0 ? keyText[step.index] : null;
+  useEffect(() => {
+    if (playedKeyLetter) setRestingKeyLetter(playedKeyLetter);
+  }, [playedKeyLetter]);
+  const keyLetter =
+    activeIndex !== null
+      ? keyText[activeIndex]
+      : playing && step.index < 0
+        ? "A"
+        : restingKeyLetter;
   const shift = ALPHABET.indexOf(keyLetter);
 
   return (
     <div className="grid gap-y-8 justify-items-center w-full">
       <CaesarWheel
         shift={Math.max(shift, 0)}
-        turnNearestWay
         animatePointer={playing}
-        activeChar={activeIndex === null ? undefined : plainText[activeIndex]}
-        activeCipherChar={activeIndex === null ? undefined : cipherText[activeIndex]}
+        activeChar={pointedIndex === null ? undefined : plainText[pointedIndex]}
+        activeCipherChar={pointedIndex === null || !matching ? undefined : cipherText[pointedIndex]}
       />
       <p className="text-sm text-gray-11">
         Key letter <span className="font-medium text-gray-12">{keyLetter}</span>: shift by{" "}
@@ -950,13 +1098,23 @@ export function VigenereCipher() {
         keyText={keyText}
         activeIndex={activeIndex}
         setActiveIndex={setHoverIndex}
-        encodedUpTo={playing ? playIndex : undefined}
+        encodedUpTo={playing ? (matching ? step.index : step.index - 1) : undefined}
       />
       <div className="flex gap-2">
-        <PlayButton small playing={playing} onToggle={() => setPlayIndex(playing ? null : -1)} />
+        <PlayButton
+          small
+          playing={playing}
+          onToggle={() => {
+            if (!playing) setRestingKeyLetter("A");
+            setStep(playing ? null : { index: -1, phase: "match" });
+          }}
+        />
         <button
           type="button"
-          onClick={() => setKey(randomKey())}
+          onClick={() => {
+            setKey(randomKey());
+            setRestingKeyLetter("A");
+          }}
           className="h-8 px-3 rounded-md bg-gray-3 ring ring-border text-sm hover:bg-gray-4 focus-visible:outline-2 focus-visible:outline-blue-8"
         >
           New key

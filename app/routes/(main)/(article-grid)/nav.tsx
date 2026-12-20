@@ -1,15 +1,25 @@
 import { Link } from "react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "~/lib/cn";
 import { Subscribe } from "../(content)/subscribe";
 
 export function Navbar({ showNotesLabel = false }) {
   const [hasScrolled, setHasScrolled] = useState(false);
+  const [coversTitle, setCoversTitle] = useState(false);
+  const bar = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleScroll = () => {
       const scrollY = window.scrollY;
       setHasScrolled(scrollY >= 24);
+      // The page's own title: the first heading that isn't the site name.
+      const title = [...document.querySelectorAll("h1")].find(
+        (heading) => !bar.current?.contains(heading),
+      );
+      const barBottom = bar.current?.getBoundingClientRect().bottom ?? 0;
+      setCoversTitle(
+        title ? title.getBoundingClientRect().top < barBottom : scrollY >= 24,
+      );
     };
 
     window.addEventListener("scroll", handleScroll);
@@ -22,14 +32,22 @@ export function Navbar({ showNotesLabel = false }) {
   }, []);
 
   return (
-    <header className="sticky top-0 w-full z-10">
+    // The bar is 56px tall, with extra space above it at the top of the page.
+    // Sticking with a negative top scrolls that space away, so the stuck bar
+    // is the 56px part alone.
+    <header className="sticky -top-2 md:-top-6 w-full z-10">
       {/* Bleeds out to the page edges. On desktop it stays transparent until
-          the page scrolls, then gets the same background and border as on
-          mobile. */}
+          the page scrolls, then gets the same background as on mobile. */}
       <div
+        ref={bar}
         className={cn(
-          "flex items-center gap-2 h-16 md:h-20 -mx-5 px-5 md:px-7 bg-gray3 border-b border-transparent",
-          hasScrolled ? "border-border-soft" : "md:bg-transparent",
+          "flex items-center gap-2 h-16 md:h-20 pt-2 md:pt-6 -mx-5 px-5 md:px-7 lg:px-8 bg-gray3 border-b border-transparent",
+          !hasScrolled && "md:bg-transparent",
+          // Screens 1400px wide or more never get the background.
+          "min-[1400px]:bg-transparent",
+          // The border shows once the bar starts to cut off the page's title,
+          // and never on screens 1400px wide or more.
+          coversTitle && "border-border-soft min-[1400px]:border-transparent",
         )}
       >
         <h1 className="font-serif text-2xl translate-y-0.5 text-gray11 hover:text-green9 transition-transform">
