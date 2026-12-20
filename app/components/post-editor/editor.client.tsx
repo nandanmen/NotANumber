@@ -35,7 +35,12 @@ export type EditorProps = {
   components: string[];
   onChange: (markdown: string) => void;
   onSave: () => void;
+  /** Classes for the editable area, so it can match the page it sits in. */
+  contentClassName?: string;
 };
+
+const defaultContentClassName =
+  "prose max-w-none font-sans text-base leading-relaxed [&_h2]:text-2xl [&_h2]:font-medium [&_h2]:mt-8 [&_h3]:text-xl [&_h3]:font-medium [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 [&_p]:my-3";
 
 // Props the editor offers when you click a component. Any other prop already
 // in the MDX is kept as written.
@@ -83,6 +88,7 @@ export default function Editor({
   components,
   onChange,
   onSave,
+  contentClassName = defaultContentClassName,
 }: EditorProps) {
   const plugins = useMemo(() => {
     const jsxComponentDescriptors: JsxComponentDescriptor[] = components.map(
@@ -155,7 +161,7 @@ export default function Editor({
         onChange={(value, initialMarkdownNormalize) => {
           if (!initialMarkdownNormalize) onChange(value);
         }}
-        contentEditableClassName="prose max-w-none font-sans text-base leading-relaxed [&_h2]:text-2xl [&_h2]:font-medium [&_h2]:mt-8 [&_h3]:text-xl [&_h3]:font-medium [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 [&_p]:my-3"
+        contentEditableClassName={contentClassName}
       />
     </div>
   );

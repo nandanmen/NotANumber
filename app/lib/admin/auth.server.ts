@@ -88,5 +88,18 @@ export async function requireAdmin(request: Request, env: Env): Promise<Admin> {
   }
 }
 
+/** Like `requireAdmin`, but answers null instead of refusing the request. */
+export async function getAdmin(
+  request: Request,
+  env: Env,
+): Promise<Admin | null> {
+  try {
+    return await requireAdmin(request, env);
+  } catch (error) {
+    if (error instanceof Response) return null;
+    throw error;
+  }
+}
+
 /** Ends the Access session for every app on the team domain. */
 export const signOutUrl = "/cdn-cgi/access/logout";
