@@ -70,4 +70,31 @@ What if the same letter is not *always* mapped to the same letter? This is the c
 
 The cipher works by taking a random string of letters and using that to decide how much each letter should be shifted by.
 
+Say we want to use the word `key` as the key. To encode the text `abc`, we would:
+
+1. Start with the first letter A;
+2. Find the *alphabetic number* of the corresponding letter in the key: K is the first letter of `key`, and K is the **11th** letter of the alphabet;
+3. Shift A by 11, giving us K;
+4. A is now replaced by K;
+5. Repeat for each remaining letter in the text, mapping them to their corresponding letter in the key: B with E, C with Y.
+
+The text is typically much longer than the key itself, in which case the key is repeated until all characters are encoded. For example, `abcdef` is mapped with `keykey`.
+
+**The repeating pattern of the key is the primary flaw in the Vigenère cipher**. We didn't eliminate patterns altogether; we've merely replaced the data's pattern with another. Once the length of the pattern is found, we can decode the message by breaking the Caesar cipher.
+
+---
+
+### An unbreakable cipher
+
+If, on the other hand, the key happens to be as long or longer than the text, then each character is shifted by a random number. There's no pattern for an attacker to work with.
+
+This approach is called the **one-time pad** and is [mathematically proven to be unbreakable](https://en.wikipedia.org/wiki/One-time_pad#:~:text=The%20resulting%20ciphertext%20is%20impossible%20to%20decrypt%20or%20break%20if%20the%20following%20four%20conditions%20are%20met%3A) as long as:
+
+1. The key is truly random;
+2. The key is never reused.
+
+Both of these conditions are rather difficult to meet in practice. If the key can never be reused, then we not only do we have to generate a new key every time we send a message, we have to also *securely send* that key to our receiver before every message.
+
 </Scroller>
+
+## Creating keys
