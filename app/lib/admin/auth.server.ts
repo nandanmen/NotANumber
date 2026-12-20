@@ -1,99 +1,92 @@
-import { redirect } from "react-router";
-
-const COOKIE = "nan_admin";
-const SESSION_SECONDS = 60 * 60 * 24 * 30;
+import { createRemoteJWKSet, jwtVerify } from "jose";
 
 /**
- * A single-password admin login. The session cookie is `<expiry>.<hmac>`,
- * signed with ADMIN_PASSWORD, so changing the password signs everyone out.
- * With no ADMIN_PASSWORD set, the admin pages are off.
+ * /admin sits behind a Cloudflare Access application. Access signs in the
+ * visitor before the request reaches the worker and adds a signed JWT in the
+ * `Cf-Access-Jwt-Assertion` header. The worker checks that token's signature
+ * against the team's public keys, plus its audience (the application's AUD
+ * tag) and issuer, so a request that skipped Access, or came through another
+ * Access app, is refused.
+ *
+ * Config, set on the worker (see .dev.vars.example):
+ * - ACCESS_TEAM_DOMAIN: e.g. `nanda.cloudflareaccess.com`
+ * - ACCESS_AUD: the Access application's "Application Audience (AUD) Tag"
+ *
+ * Without both, every admin request is refused.
  */
-export function adminEnabled(env: Env): boolean {
-  return Boolean(env.ADMIN_PASSWORD);
+
+export type Admin = { email: string };
+
+// Cached per isolate; jose refetches the keys when Access rotates them.
+const keySets = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
+
+function teamOrigin(domain: string): string {
+  const host = domain.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  return `https://${host}`;
 }
 
-async function sign(value: string, secret: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const signature = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(value),
-  );
-  return btoa(String.fromCharCode(...new Uint8Array(signature)))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-}
-
-// Workers add `timingSafeEqual` to SubtleCrypto; the DOM types don't know it.
-const subtle = crypto.subtle as SubtleCrypto & {
-  timingSafeEqual(a: ArrayBufferView, b: ArrayBufferView): boolean;
-};
-
-function timingSafeEqual(a: string, b: string): boolean {
-  const left = new TextEncoder().encode(a);
-  const right = new TextEncoder().encode(b);
-  if (left.length !== right.length) return false;
-  return subtle.timingSafeEqual(left, right);
-}
-
-function readCookie(request: Request, name: string): string | undefined {
-  const header = request.headers.get("Cookie") ?? "";
-  for (const part of header.split(/;\s*/)) {
-    const [key, ...rest] = part.split("=");
-    if (key === name) return rest.join("=");
+function keySet(origin: string) {
+  let keys = keySets.get(origin);
+  if (!keys) {
+    keys = createRemoteJWKSet(new URL(`${origin}/cdn-cgi/access/certs`));
+    keySets.set(origin, keys);
   }
-  return undefined;
+  return keys;
 }
 
-export async function isAdmin(request: Request, env: Env): Promise<boolean> {
-  const secret = env.ADMIN_PASSWORD;
-  if (!secret) return false;
-  const cookie = readCookie(request, COOKIE);
-  if (!cookie) return false;
-  const [expires, signature] = cookie.split(".");
-  if (!expires || !signature || Number(expires) < Date.now() / 1000)
-    return false;
-  return timingSafeEqual(signature, await sign(expires, secret));
+/**
+ * For `wrangler dev` only, where there's no Access in front of the worker:
+ * with ACCESS_DEV_BYPASS=true in .dev.vars, requests to localhost are let in.
+ * Both have to hold, so setting the variable on a deployed worker does nothing.
+ */
+function devBypass(request: Request, env: Env): Admin | null {
+  if (env.ACCESS_DEV_BYPASS !== "true") return null;
+  const { hostname } = new URL(request.url);
+  if (
+    hostname !== "localhost" &&
+    hostname !== "127.0.0.1" &&
+    hostname !== "[::1]"
+  )
+    return null;
+  return { email: "local-dev" };
 }
 
-/** Sends anyone who isn't signed in to the login page. */
-export async function requireAdmin(request: Request, env: Env): Promise<void> {
-  if (await isAdmin(request, env)) return;
-  const url = new URL(request.url);
-  throw redirect(`/admin/login?next=${encodeURIComponent(url.pathname)}`);
+function forbidden(message: string): Response {
+  return new Response(message, {
+    status: 403,
+    headers: { "Content-Type": "text/plain" },
+  });
 }
 
-export async function checkPassword(
-  password: string,
-  env: Env,
-): Promise<boolean> {
-  const secret = env.ADMIN_PASSWORD;
-  if (!secret) return false;
-  // Compare digests so the comparison doesn't leak the password's length.
-  const digest = async (value: string) =>
-    new Uint8Array(
-      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
+export async function requireAdmin(request: Request, env: Env): Promise<Admin> {
+  const bypass = devBypass(request, env);
+  if (bypass) return bypass;
+
+  if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) {
+    throw forbidden(
+      "Admin is off: ACCESS_TEAM_DOMAIN and ACCESS_AUD aren't set on this worker.",
     );
-  return subtle.timingSafeEqual(await digest(password), await digest(secret));
+  }
+
+  const token = request.headers.get("Cf-Access-Jwt-Assertion");
+  if (!token)
+    throw forbidden(
+      "Sign in through Cloudflare Access to use the admin pages.",
+    );
+
+  const origin = teamOrigin(env.ACCESS_TEAM_DOMAIN);
+  try {
+    const { payload } = await jwtVerify(token, keySet(origin), {
+      issuer: origin,
+      audience: env.ACCESS_AUD,
+    });
+    return {
+      email: typeof payload.email === "string" ? payload.email : "unknown",
+    };
+  } catch {
+    throw forbidden("Your Cloudflare Access token isn't valid for this app.");
+  }
 }
 
-export async function sessionCookie(
-  request: Request,
-  env: Env,
-): Promise<string> {
-  const expires = String(Math.floor(Date.now() / 1000) + SESSION_SECONDS);
-  const value = `${expires}.${await sign(expires, env.ADMIN_PASSWORD as string)}`;
-  const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
-  return `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_SECONDS}${secure}`;
-}
-
-export function clearSessionCookie(): string {
-  return `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
-}
+/** Ends the Access session for every app on the team domain. */
+export const signOutUrl = "/cdn-cgi/access/logout";

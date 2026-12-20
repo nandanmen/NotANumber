@@ -3,6 +3,9 @@
 declare namespace Cloudflare {
   interface Env {
     LOOPS_API_KEY: string;
-    ADMIN_PASSWORD?: string;
+    // Cloudflare Access for /admin (see app/lib/admin/auth.server.ts).
+    ACCESS_TEAM_DOMAIN?: string;
+    ACCESS_AUD?: string;
+    ACCESS_DEV_BYPASS?: string;
   }
 }

@@ -88,6 +88,9 @@ importers:
       isemail:
         specifier: ^3.2.0
         version: 3.2.0
+      jose:
+        specifier: ^6.3.1
+        version: 6.3.1
       jotai:
         specifier: ^2.12.1
         version: 2.12.1(@types/react@19.2.7)(react@19.2.4)
@@ -3944,6 +3947,9 @@ packages:
   jiti@2.7.0:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
+
+  jose@6.3.1:
+    resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
 
   jotai@2.12.1:
     resolution: {integrity: sha512-VUW0nMPYIru5g89tdxwr9ftiVdc/nGV9jvHISN8Ucx+m1vI9dBeHemfqYzEuw5XSkmYjD/MEyApN9k6yrATsZQ==}
@@ -9552,6 +9558,8 @@ snapshots:
       '@pkgjs/parseargs': 0.11.0
 
   jiti@2.7.0: {}
+
+  jose@6.3.1: {}
 
   jotai@2.12.1(@types/react@19.2.7)(react@19.2.4):
     optionalDependencies:
