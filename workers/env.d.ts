@@ -3,5 +3,6 @@
 declare namespace Cloudflare {
   interface Env {
     LOOPS_API_KEY: string;
+    ADMIN_PASSWORD?: string;
   }
 }

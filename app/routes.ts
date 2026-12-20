@@ -50,6 +50,14 @@ export default [
     route("stack-overflow", "routes/stack-overflow/route.tsx"),
   ]),
 
+  // Admin: edits posts stored in the PostStore Durable Object.
+  layout("routes/admin/layout.tsx", [
+    route("admin", "routes/admin/index.tsx"),
+    route("admin/login", "routes/admin/login.tsx"),
+    route("admin/logout", "routes/admin/logout.tsx"),
+    route("admin/posts/:slug", "routes/admin/post.tsx"),
+  ]),
+
   // API
   route("api/subscribe", "routes/api/subscribe/route.ts"),
   route("api/verify", "routes/api/verify/route.ts"),

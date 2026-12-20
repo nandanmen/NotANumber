@@ -4,3 +4,6 @@
 # Newsletter (/api/subscribe, /api/verify)
 LOOPS_API_KEY=
 
+
+# Admin editor (/admin). Leave empty to turn the admin pages off.
+ADMIN_PASSWORD=

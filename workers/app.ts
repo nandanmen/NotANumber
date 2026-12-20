@@ -21,3 +21,5 @@ export default {
     });
   },
 } satisfies ExportedHandler<Env>;
+
+export { PostStore } from "./post-store";
