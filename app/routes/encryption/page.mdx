@@ -6,21 +6,27 @@ import {
 } from "./components/caesar-cipher";
 import { EncryptedText } from "./components/encrypted-text";
 
+<Introduction>
+
 Your computer talks to another computer every time you visit a webpage on the Internet. This communication isn't direct—to get data from your computer to another, the data has to pass through a bunch of other computers called _routers_ that know how to get your data from your computer to the destination computer on the Internet.
 
 Generally speaking, you want that data to remain hidden and unreadable to everyone except the computer you directed the message to. This way, any malicious code in the routers won't be able to read your message.
 
 But _how_ do we do this? How do we encrypt the data in a way that only my computer and the intended destination computer can understand?
 
+</Introduction>
+
+<Paper>
+
+<Scroller figure={<CaesarCipher />}>
+
 ## Caesar cipher
 
 We need to devise a method to turn our message into a secret code that can only be decoded using a _secret key_. One of the oldest approaches to this is the **Caesar cipher**.
 
-<Scroller figure={<CaesarCipher />}>
-
 A Caesar cipher works by shifting each letter in the text a fixed number of positions along the alphabet, looping back around to A once it passes Z.
 
-Here, we're shifting each letter by two spaces such that A is encoded as C, B is encoded as D, C to E, and so on until Z, which gets encoded as B.
+Here, we're shifting each letter by two spaces such that A is encoded as C, B is encoded as D, C as E, and so on until Z, which gets encoded as B.
 
 ```
 A → C
@@ -30,11 +36,11 @@ Y → A
 Z → B
 ```
 
-Encrypting `NOT A NUMBER` through this cipher, for example, creates `PQV C PWODGT`.
+Encrypting the text `NOTANUMBER` through this cipher, for example, creates `PQVCPWODGT`.
 
 <CaesarControls />
 
-In this cipher, the **encryption key**—the value needed to decode the message—is the amount the alphabet is shifted by. In this case, it's 2.
+In this cipher, the **secret key**—the value needed to decode the message—is the amount the alphabet is shifted by. In this case, that's 2.
 
 ---
 
@@ -105,3 +111,5 @@ Both of these conditions are rather difficult to meet in practice. If the key ca
 </Scroller>
 
 ## Creating keys
+
+</Paper>

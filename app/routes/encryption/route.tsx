@@ -11,7 +11,9 @@ import { CodeBlock } from "../internet/code-block";
 import { Navbar } from "../(main)/(article-grid)/nav";
 import { Provider } from "jotai";
 import EncryptionContent from "./page.mdx";
-import { TableOfContents, slugify } from "./components/table-of-contents";
+import { slugify } from "./components/table-of-contents";
+import { Introduction, Paper, TEXT_INSET } from "./components/paper";
+import { cn } from "~/lib/cn";
 
 /** The plain text of a heading's children, for its id. */
 const textOf = (node: ReactNode): string =>
@@ -54,6 +56,8 @@ export function meta() {
 // components) on every render would remount every heading, list and code
 // block each time the page re-renders, such as when the URL's hash changes.
 const components = {
+  Introduction,
+  Paper,
   Button,
   Icon,
   Scroller,
@@ -63,7 +67,7 @@ const components = {
   h2: ({ children }: { children: ReactNode }) => (
     <h2
       id={slugify(textOf(children))}
-      className="text-2xl font-medium mt-12 scroll-mt-28"
+      className="text-2xl font-medium mt-12 first:mt-0 scroll-mt-28"
     >
       {children}
     </h2>
@@ -108,31 +112,25 @@ const components = {
 
 export default function Encryption() {
   return (
-    <main className="min-h-screen text-gray-12 [html:has(&)]:bg-page [body:has(&)]:bg-transparent [--scroller-hole-color:var(--color-page)] grid content-start gap-y-10 px-5 pb-32">
-      <Navbar fullHeightWhenWide />
-      <header className="w-full max-w-[60ch] mx-auto mt-6 text-lg grid gap-y-6">
-        <h1 className="text-[56px] font-serif max-lg:leading-[1.05]">
-          Encryption
-        </h1>
-      </header>
-      <div className="relative text-lg leading-relaxed -mx-5">
-        {/* Screens 1840px wide or more, the same width at which the navbar
-            fits beside the scrollers: the contents sit in the space left of
-            the text, sticking below the navbar. Scrollers are drawn over
-            them. */}
-        <aside className="absolute inset-y-0 left-0 hidden w-[calc((100%-60ch)/2)] px-8 min-[1840px]:block">
-          <div className="sticky top-28 max-w-56">
-            <TableOfContents selector="#encryption-article" />
-          </div>
-        </aside>
-        <article id="encryption-article" className="grid grid-cols-[minmax(1.25rem,1fr)_minmax(0,60ch)_minmax(1.25rem,1fr)] gap-y-6 max-lg:[&>[data-scroller]]:px-5 lg:[&>[data-scroller]:not(:first-child)]:mt-6 lg:[&>[data-scroller]:not(:last-child)]:mb-6 [&>*:not([data-full-width])]:col-start-2 [&>*[data-full-width]]:col-span-full [&_:not(pre)>code]:bg-surface [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:rounded-sm [&_:not(pre)>code]:ring-1 [&_:not(pre)>code]:ring-border [&_:not(pre)>code]:text-[0.875em] [&_:not(pre)>code]:whitespace-nowrap">
-          <Provider>
-            <EncryptionContent
-              components={components}
-            />
-          </Provider>
-        </article>
-      </div>
+    <main className="min-h-screen text-gray-12 [html:has(&)]:bg-page [body:has(&)]:bg-transparent [--scroller-hole-color:var(--color-page)] grid content-start gap-y-10 px-5 pb-32 lg:pb-0">
+      <Navbar />
+      {/* Below lg: one column of text, with figures and Scrollers full width.
+          From lg: hole margin, text, hole margin, figures (see Paper), edge to
+          edge up to the width the Scrollers used to be capped at (120ch of
+          text and figures, their padding, and two hole margins). */}
+      <article
+        id="encryption-article"
+        className="-mx-5 lg:mx-0 lg:w-[calc(100%+2.5rem)] lg:max-w-[calc(120ch+var(--spacing)*32+64px)] lg:justify-self-center mt-6 text-lg leading-relaxed grid grid-cols-[minmax(1.25rem,1fr)_minmax(0,60ch)_minmax(1.25rem,1fr)] lg:grid-cols-[32px_minmax(0,1fr)_32px_minmax(0,1fr)] gap-y-6 [&>*:not([data-full-width])]:col-start-2 [&>*[data-full-width]]:col-span-full [&_:not(pre)>code]:bg-surface [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:rounded-sm [&_:not(pre)>code]:ring-1 [&_:not(pre)>code]:ring-border [&_:not(pre)>code]:text-[0.875em] [&_:not(pre)>code]:whitespace-nowrap"
+      >
+        <header className={cn("pb-4", TEXT_INSET)}>
+          <h1 className="text-[56px] font-serif max-lg:leading-[1.05]">
+            Encryption
+          </h1>
+        </header>
+        <Provider>
+          <EncryptionContent components={components} />
+        </Provider>
+      </article>
     </main>
   );
 }

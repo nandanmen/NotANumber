@@ -68,10 +68,13 @@ export function TableOfContents({ selector }: { selector: string }) {
   return (
     // pt-1 puts the first entry on the baseline of the article's first line
     // (text-lg, leading-relaxed) beside it.
-    <nav aria-label="Table of contents" className="pt-1 text-base leading-snug">
+    <nav
+      aria-label="Table of contents"
+      className="pt-1 text-base leading-snug border-l border-border pl-8"
+    >
       <ol className="grid gap-y-2.5">
         {entries.map((entry) => (
-          <li key={entry.id} className={cn(entry.level === 3 && "pl-4")}>
+          <li key={entry.id} className={cn(entry.level === 3 && "pl-5")}>
             <a
               href={`#${entry.id}`}
               aria-current={entry.id === activeId ? "location" : undefined}
