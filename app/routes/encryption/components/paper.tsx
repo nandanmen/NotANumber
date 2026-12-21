@@ -81,7 +81,12 @@ export function Paper({ children }: { children: ReactNode }) {
         style={{
           backgroundImage:
             "radial-gradient(circle, rgb(0 0 0 / 0.14) 1px, transparent 1.5px)",
+          // 32px apart both ways, the holes' spacing. Centred across, so a
+          // dot column runs down the middle of the figures (which are centred
+          // in the column) at any width; from the top down, so the rows stay
+          // level with the holes.
           backgroundSize: "32px 32px",
+          backgroundPosition: "50% 0",
         }}
       />
       <ScrollerLayoutContext value="inset">{children}</ScrollerLayoutContext>
