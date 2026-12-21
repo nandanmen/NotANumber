@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { ScrollerLayoutContext } from "~/components/article/scroller";
 import { cn } from "~/lib/cn";
 import { TableOfContents } from "./table-of-contents";
@@ -10,6 +10,7 @@ import { TableOfContents } from "./table-of-contents";
 
   (see the article's grid in route.tsx). Introduction and Paper are subgrids
   of it, so their text and the Scrollers inside share the same columns.
+  Text outside them goes in the text column, on the page's background.
 */
 
 /** Text in the text column: inset from the hole margins on either side. */
@@ -17,13 +18,13 @@ export const TEXT_INSET = "lg:mx-14 lg:max-w-[60ch]";
 
 /**
  * The paragraphs before the first Scroller, with the table of contents beside
- * them in the figure column. Sits on the page's background, above the Paper.
+ * them in the figure column. Sits on the page's background.
  */
 export function Introduction({ children }: { children: ReactNode }) {
   return (
     <div
       data-full-width
-      className="col-span-full grid grid-cols-subgrid lg:pb-10"
+      className="col-span-full grid grid-cols-subgrid"
     >
       <div className={cn("col-start-2 grid gap-y-6", TEXT_INSET)}>
         {children}
@@ -51,23 +52,42 @@ function HoleMargin({ className }: { className: string }) {
   );
 }
 
+/** The spacing of the holes and the dots. */
+const GRID_SIZE = 32;
+
 /**
- * The rest of the article, on a sheet of paper: a hole margin on either side
- * of the text, and a dot grid behind the figures, its rows level with the
- * holes. Scrollers inside lie flat on it.
+ * A sheet of paper under a Scroller: a hole margin on either side of its
+ * text, and a dot grid behind its figures, the dots' rows level with the
+ * holes. The Scroller lies flat on it.
  */
 export function Paper({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  // Pad the bottom so the sheet's height is a whole number of rows of the
+  // grid, ending on a full row of holes and dots. The observer measures the
+  // content box, which leaves out that padding, so setting it doesn't
+  // trigger another measurement.
+  useLayoutEffect(() => {
+    const paper = ref.current;
+    if (!paper) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const height = entry.contentRect.height;
+      const rounded = Math.ceil(height / GRID_SIZE) * GRID_SIZE;
+      paper.style.setProperty("--paper-fill", `${rounded - height}px`);
+    });
+    observer.observe(paper);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <div
+      ref={ref}
       data-full-width
       className={cn(
-        "relative isolate col-span-full grid grid-cols-subgrid content-start gap-y-6",
-        "lg:bg-gray-1 lg:pb-16 lg:shadow-[0_1px_3px_rgb(0_0_0/0.06)]",
-        // Text goes in the text column; Scrollers span the text, the hole
-        // margin and the figures.
-        "[&>*:not([data-full-width],[aria-hidden])]:col-start-2 [&>[data-full-width]]:col-span-full lg:[&>[data-scroller]]:col-[2/-1]",
-        "lg:[&>*:not([data-full-width],[aria-hidden])]:mx-14 lg:[&>*:not([data-full-width],[aria-hidden])]:max-w-[60ch]",
-        "max-lg:[&>[data-scroller]]:px-5",
+        "relative isolate col-span-full grid grid-cols-subgrid my-6 lg:my-10",
+        "lg:bg-gray-1 lg:shadow-[0_1px_3px_rgb(0_0_0/0.06)] lg:pb-(--paper-fill,0px)",
+        // The Scroller spans the text, the hole margin and the figures.
+        "[&>[data-scroller]]:col-span-full lg:[&>[data-scroller]]:col-[2/-1] max-lg:[&>[data-scroller]]:px-5",
       )}
     >
       {/* Absolutely placed between their column lines (both must be given,

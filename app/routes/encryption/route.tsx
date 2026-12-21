@@ -12,8 +12,7 @@ import { Navbar } from "../(main)/(article-grid)/nav";
 import { Provider } from "jotai";
 import EncryptionContent from "./page.mdx";
 import { slugify } from "./components/table-of-contents";
-import { Introduction, Paper, TEXT_INSET } from "./components/paper";
-import { cn } from "~/lib/cn";
+import { Introduction, Paper } from "./components/paper";
 
 /** The plain text of a heading's children, for its id. */
 const textOf = (node: ReactNode): string =>
@@ -57,10 +56,14 @@ export function meta() {
 // block each time the page re-renders, such as when the URL's hash changes.
 const components = {
   Introduction,
-  Paper,
   Button,
   Icon,
-  Scroller,
+  // Each Scroller lies on its own sheet of paper.
+  Scroller: (props: ComponentProps<typeof Scroller>) => (
+    <Paper>
+      <Scroller {...props} />
+    </Paper>
+  ),
   ScrollerButton,
   Steps,
   Toolbar,
@@ -112,7 +115,7 @@ const components = {
 
 export default function Encryption() {
   return (
-    <main className="min-h-screen text-gray-12 [html:has(&)]:bg-page [body:has(&)]:bg-transparent [--scroller-hole-color:var(--color-page)] grid content-start gap-y-10 px-5 pb-32 lg:pb-0">
+    <main className="min-h-screen text-gray-12 [html:has(&)]:bg-page [body:has(&)]:bg-transparent [--scroller-hole-color:var(--color-page)] grid content-start gap-y-10 px-5 pb-32">
       <Navbar />
       {/* Below lg: one column of text, with figures and Scrollers full width.
           From lg: hole margin, text, hole margin, figures (see Paper), edge to
@@ -120,9 +123,9 @@ export default function Encryption() {
           text and figures, their padding, and two hole margins). */}
       <article
         id="encryption-article"
-        className="-mx-5 lg:mx-0 lg:w-[calc(100%+2.5rem)] lg:max-w-[calc(120ch+var(--spacing)*32+64px)] lg:justify-self-center mt-6 text-lg leading-relaxed grid grid-cols-[minmax(1.25rem,1fr)_minmax(0,60ch)_minmax(1.25rem,1fr)] lg:grid-cols-[32px_minmax(0,1fr)_32px_minmax(0,1fr)] gap-y-6 [&>*:not([data-full-width])]:col-start-2 [&>*[data-full-width]]:col-span-full [&_:not(pre)>code]:bg-surface [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:rounded-sm [&_:not(pre)>code]:ring-1 [&_:not(pre)>code]:ring-border [&_:not(pre)>code]:text-[0.875em] [&_:not(pre)>code]:whitespace-nowrap"
+        className="-mx-5 lg:mx-0 lg:w-[calc(100%+2.5rem)] lg:max-w-[calc(120ch+var(--spacing)*32+64px)] lg:justify-self-center mt-6 text-lg leading-relaxed grid grid-cols-[minmax(1.25rem,1fr)_minmax(0,60ch)_minmax(1.25rem,1fr)] lg:grid-cols-[32px_minmax(0,1fr)_32px_minmax(0,1fr)] gap-y-6 [&>*:not([data-full-width])]:col-start-2 lg:[&>*:not([data-full-width])]:mx-14 lg:[&>*:not([data-full-width])]:max-w-[60ch] [&>*[data-full-width]]:col-span-full [&_:not(pre)>code]:bg-surface [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:rounded-sm [&_:not(pre)>code]:ring-1 [&_:not(pre)>code]:ring-border [&_:not(pre)>code]:text-[0.875em] [&_:not(pre)>code]:whitespace-nowrap"
       >
-        <header className={cn("pb-4", TEXT_INSET)}>
+        <header className="pb-4">
           <h1 className="text-[56px] font-serif max-lg:leading-[1.05]">
             Encryption
           </h1>
