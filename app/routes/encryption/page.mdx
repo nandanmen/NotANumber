@@ -24,17 +24,11 @@ We need to devise a method to turn our message into a secret code that can only 
 
 A Caesar cipher works by shifting each letter in the text a fixed number of positions along the alphabet, looping back around to A once it passes Z.
 
-Here, we're shifting each letter by two spaces such that A is encoded as C, B is encoded as D, C as E, and so on until Z, which gets encoded as B.
-
 ```
-A → C
-B → D
-...
-Y → A
-Z → B
+A → C, B → D ... Y → A, Z → B
 ```
 
-Encrypting the text `NOTANUMBER` through this cipher, for example, creates `PQVCPWODGT`.
+Here, we're shifting each letter by two spaces such that A is encoded as C, B is encoded as D, C as E, and so on until Z, which gets encoded as B. For example, encrypting the text `NOTANUMBER` through this cipher gives us `PQVCPWODGT`:
 
 <CaesarControls />
 

@@ -13,6 +13,7 @@ import {
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useId, useRef, useState } from "react";
 import { useIsSectionActive, useScroller } from "~/components/article/scroller";
 import { playLockTicks } from "./lock-tick";
+import { GRID_SIZE } from "./paper";
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const LETTER_STEP = 360 / ALPHABET.length;
@@ -76,13 +77,22 @@ const DOT_STYLES = {
   dark: { dot: "fill-gray-12", text: "fill-gray-1" },
   // Shifted symbols: white dot, default text.
   light: { dot: "fill-surface stroke-border", text: "fill-gray-12" },
+  // The Caesar wheel's symbols, drawn like a technical drawing: gray chips on
+  // the plain ring and white ones on the shifted ring, both outlined in ink.
+  plain: { dot: "fill-gray-4 stroke-gray-12", text: "fill-gray-12" },
+  shifted: { dot: "fill-surface stroke-gray-12", text: "fill-gray-12" },
 };
 
 // While a pair is highlighted, every other symbol fades back.
 const FADED_STYLES: Record<keyof typeof DOT_STYLES, (typeof DOT_STYLES)["dark"]> = {
   dark: { dot: "fill-gray-7", text: "fill-gray-1" },
   light: { dot: "fill-gray-4", text: "fill-gray-9" },
+  plain: { dot: "fill-gray-2 stroke-gray-6", text: "fill-gray-8" },
+  shifted: { dot: "fill-surface stroke-gray-6", text: "fill-gray-8" },
 };
+
+// A 1px line however large the wheel is drawn.
+const HAIRLINE = { strokeWidth: 1, vectorEffect: "non-scaling-stroke" } as const;
 
 type RingProps = {
   symbols: string;
@@ -98,6 +108,8 @@ type RingProps = {
   textClassName?: string;
   /** The dot's outline width. */
   strokeWidth?: number;
+  /** Outline the dot with a 1px line instead, whatever the wheel's size. */
+  hairline?: boolean;
   /** Fade every symbol but `keep`. */
   faded?: boolean;
   keep?: string;
@@ -149,13 +161,16 @@ function Symbol({
   part = "all",
   textClassName,
   strokeWidth = 0.3,
+  hairline = false,
 }: Omit<RingProps, "symbols" | "radius" | "angle" | "variant" | "faded" | "keep"> & {
   char: string;
   styles: (typeof DOT_STYLES)[keyof typeof DOT_STYLES];
 }) {
   return (
     <>
-      {part !== "text" && <circle r={dotRadius} className={styles.dot} strokeWidth={strokeWidth} />}
+      {part !== "text" && (
+        <circle r={dotRadius} className={styles.dot} {...(hairline ? HAIRLINE : { strokeWidth })} />
+      )}
       {part !== "dots" && (
         <text
           textAnchor="middle"
@@ -255,7 +270,7 @@ function useFollowingSpring(target: number) {
 }
 
 /**
- * The blue dot with a black border at the pointer: whatever passes beneath it
+ * The solid ink dot at the pointer: whatever passes beneath it
  * is drawn again in white, clipped to the dot, so the dot stays put while the
  * symbols move under it.
  */
@@ -280,7 +295,7 @@ function PointerMark({
       <clipPath id={clipId}>
         <motion.circle cx={x} cy={y} r={dotRadius} />
       </clipPath>
-      <motion.circle cx={x} cy={y} r={dotRadius} className="fill-blue-9 stroke-gray-12" strokeWidth={0.5} />
+      <motion.circle cx={x} cy={y} r={dotRadius} className="fill-gray-12" />
       <g clipPath={`url(#${clipId})`}>{children}</g>
     </>
   );
@@ -326,8 +341,50 @@ function PointedSymbol({
   );
 }
 
-const ARC_RADIUS = 22;
+// The wheel's radii, each a whole number of 8px steps at the full 500px size
+// (1.92 units), so the rings fall on the page's 32px grid.
+const OUTER_RADIUS = 53.76;
+const INNER_RADIUS = 38.4;
+// The shifted ring's band, from 128px to 192px across.
+const BAND_INNER_RADIUS = 30.72;
+const BAND_OUTER_RADIUS = 46.08;
+// The dot pattern filling the band: 8px apart.
+const DOT_SPACING = 1.92;
+const ARC_RADIUS = 23.04;
 const ARC_LABEL_RADIUS = 16;
+// Half the break in a band edge where a line crosses it, so the two lines
+// don't touch: about 1.5px at the full 500px size.
+const EDGE_GAP = 0.75;
+
+/** A circle of radius `r`, broken where a line at `angle` crosses it. */
+function brokenCircle(r: number, angle = 0) {
+  const gap = ((EDGE_GAP / r) * 180) / Math.PI;
+  const from = polar(angle + gap, r);
+  const to = polar(angle - gap, r);
+  return `M ${from.x} ${from.y} A ${r} ${r} 0 1 1 ${to.x} ${to.y}`;
+}
+
+/** A ring between two radii, as one path to fill with the even-odd rule. */
+function annulus(inner: number, outer: number) {
+  const circle = (r: number) => `M ${CENTER - r} ${CENTER} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
+  return `${circle(outer)} ${circle(inner)}`;
+}
+
+/** An open arrowhead at the arc's end, pointing the way the arc turns. */
+function arrowhead(end: number) {
+  if (Math.abs(end) < 1) return "";
+  const tip = polar(end, ARC_RADIUS);
+  const radians = ((end - 90) * Math.PI) / 180;
+  const out = { x: Math.cos(radians), y: Math.sin(radians) };
+  // The direction of travel, along the circle.
+  const sign = end > 0 ? 1 : -1;
+  const along = { x: -out.y * sign, y: out.x * sign };
+  const back = 1.2;
+  const wing = 0.8;
+  const point = (side: number) =>
+    `${round(tip.x - along.x * back + out.x * wing * side)} ${round(tip.y - along.y * back + out.y * wing * side)}`;
+  return `M ${point(1)} L ${tip.x} ${tip.y} L ${point(-1)}`;
+}
 
 /**
  * An arc from the top, where a shift of 0 points, round to the inner ring's A,
@@ -346,24 +403,44 @@ function ShiftArc({
   // positive shift, clockwise for a negative one. Clamped rather than wrapped,
   // so a spring overshooting 0 on its way back shows no arc, not a full circle.
   const sweep = useTransform(angle, (a) => (backward ? Math.min(Math.max(a, 0), 360) : Math.max(Math.min(a, 0), -360)));
-  const path = useTransform(sweep, (a) => {
-    // An arc can't end where it starts, so a full turn stops just short.
-    const end = Math.max(-359.99, Math.min(359.99, a));
+  // An arc can't end where it starts, so a full turn stops just short.
+  const end = useTransform(sweep, (a) => Math.max(-359.99, Math.min(359.99, a)));
+  const path = useTransform(end, (e) => {
     const from = polar(0, ARC_RADIUS);
-    const to = polar(end, ARC_RADIUS);
-    const large = Math.abs(end) > 180 ? 1 : 0;
-    const clockwise = end > 0 ? 1 : 0;
+    const to = polar(e, ARC_RADIUS);
+    const large = Math.abs(e) > 180 ? 1 : 0;
+    const clockwise = e > 0 ? 1 : 0;
     return `M ${from.x} ${from.y} A ${ARC_RADIUS} ${ARC_RADIUS} 0 ${large} ${clockwise} ${to.x} ${to.y}`;
   });
+  const head = useTransform(end, arrowhead);
   const labelX = useTransform(sweep, (a) => polar(a / 2, ARC_LABEL_RADIUS).x);
   const labelY = useTransform(sweep, (a) => polar(a / 2, ARC_LABEL_RADIUS).y);
+  // The slice of the inner disc between the two lines, from the top round to
+  // the inner A. The label sits in it, so as the shift nears 0 the slice
+  // closes over the label, and at 0 there's nothing left to show it.
+  const slice = useTransform(end, (e) => {
+    const r = BAND_INNER_RADIUS - 0.24;
+    const from = polar(0, r);
+    const to = polar(e, r);
+    const large = Math.abs(e) > 180 ? 1 : 0;
+    const clockwise = e > 0 ? 1 : 0;
+    return `M ${CENTER} ${CENTER} L ${from.x} ${from.y} A ${r} ${r} 0 ${large} ${clockwise} ${to.x} ${to.y} Z`;
+  });
+  const maskId = `slice${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const label = useTransform(sweep, (a) => {
     const steps = Math.round(Math.abs(a) / LETTER_STEP) % ALPHABET.length;
     return backward && steps > 0 ? `−${steps}` : `${steps}`;
   });
   return (
     <>
-      <motion.path d={path} className="fill-none stroke-gray-12" strokeWidth={0.5} />
+      <mask id={maskId} maskUnits="userSpaceOnUse" x={0} y={0} width={SIZE} height={SIZE}>
+        <motion.path d={slice} fill="white" />
+      </mask>
+      {/* The arrow closes with the slice too, rather than vanishing at 0. */}
+      <g mask={`url(#${maskId})`}>
+        <motion.path d={path} className="fill-none stroke-gray-12" {...HAIRLINE} />
+        <motion.path d={head} className="fill-none stroke-gray-12" strokeLinecap="round" strokeLinejoin="round" {...HAIRLINE} />
+      </g>
       <motion.text
         x={labelX}
         y={labelY}
@@ -371,6 +448,7 @@ function ShiftArc({
         dominantBaseline="central"
         fontSize={3.6}
         className="fill-gray-12 tabular-nums"
+        mask={`url(#${maskId})`}
       >
         {label}
       </motion.text>
@@ -400,41 +478,96 @@ function CaesarWheel({
   const letterAngle = useFollowingSpring(-shift * LETTER_STEP);
   // The pair stays highlighted unless a non-letter, like a space, is active.
   const showLetterPair = !faded || letterIndex >= 0;
-  const lineX = useTransform(pointer, (a) => polar(a, 53).x);
-  const lineY = useTransform(pointer, (a) => polar(a, 53).y);
+  // The hand from the center to the top of the shift arc's circle, where the
+  // arc starts. It stays put; only the line joining the pointed pair turns.
+  const hand = polar(0, ARC_RADIUS);
+  const pairStartX = useTransform(pointer, (a) => polar(a, INNER_RADIUS).x);
+  const pairStartY = useTransform(pointer, (a) => polar(a, INNER_RADIUS).y);
+  const pairEndX = useTransform(pointer, (a) => polar(a, OUTER_RADIUS).x);
+  const pairEndY = useTransform(pointer, (a) => polar(a, OUTER_RADIUS).y);
+  const outerEdge = useTransform(pointer, (a) => brokenCircle(BAND_OUTER_RADIUS, a));
   // The inner ring's A, which the ring carries round by the shift.
-  const shiftX = useTransform(letterAngle, (a) => polar(a, 40).x);
-  const shiftY = useTransform(letterAngle, (a) => polar(a, 40).y);
+  const shiftX = useTransform(letterAngle, (a) => polar(a, INNER_RADIUS).x);
+  const shiftY = useTransform(letterAngle, (a) => polar(a, INNER_RADIUS).y);
+  const dotsId = `dots${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
 
   return (
-  <svg
+    <svg
       aria-label={`Caesar cipher wheel with a shift of ${shift}: A becomes ${ALPHABET[mod(shift, ALPHABET.length)]}`}
       className="block w-full max-w-[500px] h-auto aspect-square overflow-visible font-medium select-none"
       role="img"
       viewBox={`0 0 ${SIZE} ${SIZE}`}
     >
-      {/* A gray band under the shifted ring, as wide as the gap between the rings. */}
-      <circle cx={CENTER} cy={CENTER} r={40} className="fill-none stroke-gray-3" strokeWidth={12.5} />
+      <defs>
+        {/* A square grid of dots, half a step off the wheel's center. The
+            band's edges fall on whole steps, so this keeps the dots off them:
+            the nearest come half a step short of an edge. */}
+        <pattern
+          id={dotsId}
+          patternUnits="userSpaceOnUse"
+          x={CENTER}
+          y={CENTER}
+          width={DOT_SPACING}
+          height={DOT_SPACING}
+        >
+          <circle cx={DOT_SPACING / 2} cy={DOT_SPACING / 2} r={0.24} className="fill-gray-9" />
+        </pattern>
+      </defs>
+
+      {/* The paper's color from the inner band's edge out to the plain ring's
+          edge, so the grid shows only in the middle and outside the wheel.
+          Below lg the figure sits on the page itself, not a sheet of paper. */}
+      <path d={annulus(BAND_INNER_RADIUS, OUTER_RADIUS)} fillRule="evenodd" className="fill-page lg:fill-gray-1" />
+      {/* A dotted guide circle, at the radius of the shift arc. Its dots are
+          1px across. */}
+      <circle
+        cx={CENTER}
+        cy={CENTER}
+        r={ARC_RADIUS}
+        className="fill-none stroke-gray-12"
+        strokeOpacity={0.45}
+        strokeWidth={0.24}
+        strokeDasharray="0.01 1.2"
+        strokeLinecap="round"
+      />
+      {/* The shifted ring's band: the dots between its edges, and the edges.
+          It turns with the ring, about its own center (the wheel's), and the
+          dots, laid out in its coordinates, turn with it. */}
+      <motion.g style={{ rotate: letterAngle }}>
+        <path d={annulus(BAND_INNER_RADIUS, BAND_OUTER_RADIUS)} fillRule="evenodd" fill={`url(#${dotsId})`} />
+        {/* The inner edge, broken at the top: it turns with the ring, so the
+            break stays where the line to the inner A crosses. */}
+        <path d={brokenCircle(BAND_INNER_RADIUS)} className="fill-none stroke-gray-12" {...HAIRLINE} />
+      </motion.g>
+      {/* The outer edge, broken where the line joining the pointed pair
+          crosses it. */}
+      <motion.path d={outerEdge} className="fill-none stroke-gray-12" {...HAIRLINE} />
+      {/* The plain ring's edge, through the middle of its letters. */}
+      <circle cx={CENTER} cy={CENTER} r={OUTER_RADIUS} className="fill-none stroke-gray-12" {...HAIRLINE} />
 
       {/* From the center to the inner A: its angle from the top is the shift.
           Drawn under the rings, so it ends at the edge of A's chip. */}
-      <motion.line x1={CENTER} y1={CENTER} x2={shiftX} y2={shiftY} className="stroke-gray-12" strokeWidth={0.5} />
+      <motion.line x1={CENTER} y1={CENTER} x2={shiftX} y2={shiftY} className="stroke-gray-12" {...HAIRLINE} />
       <ShiftArc angle={letterAngle} backward={shift < 0} />
 
       {/* Letters: plain outside, shifted inside. */}
-      <Ring symbols={ALPHABET} radius={53} dotRadius={3.8} fontSize={4} variant="dark" faded={faded} keep={activeChar} />
-      {/* The inner A is outlined: the line from the center ends at it. */}
-      <Ring symbols={ALPHABET} radius={40} dotRadius={3.2} fontSize={3.6} variant="light" angle={letterAngle} faded={faded} keep={activeCipherChar} outlined="A" />
+      <Ring symbols={ALPHABET} radius={OUTER_RADIUS} dotRadius={3.8} fontSize={4} variant="plain" hairline />
+      <Ring symbols={ALPHABET} radius={INNER_RADIUS} dotRadius={3.2} fontSize={3.6} variant="shifted" hairline angle={letterAngle} />
 
-      {/* The pointer: from the center out through the pair it points at. It
-          sits over every ring, and the highlighted pair is drawn again on
-          top of it, so the line runs over faded chips and under the pair. */}
-      <motion.line x1={CENTER} y1={CENTER} x2={lineX} y2={lineY} className="stroke-gray-12" strokeWidth={0.5} />
-      <circle cx={CENTER} cy={CENTER} r={1.5} className="fill-gray-12" />
+      {/* A hand from the center up to where the shift arc starts, ending in a
+          dot, and the pointer: a line joining the pair it points at. It sits
+          over every ring, and the highlighted pair is drawn again on top of
+          it, so the line runs over the chips between and under the pair. */}
+      <line x1={CENTER} y1={CENTER} x2={hand.x} y2={hand.y} className="stroke-gray-12" {...HAIRLINE} />
+      <circle cx={hand.x} cy={hand.y} r={0.6} className="fill-gray-12" />
+      <motion.line x1={pairStartX} y1={pairStartY} x2={pairEndX} y2={pairEndY} className="stroke-gray-12" {...HAIRLINE} />
+      {/* The pivot: a ringed dot. */}
+      <circle cx={CENTER} cy={CENTER} r={1.4} className="fill-surface stroke-gray-12" {...HAIRLINE} />
+      <circle cx={CENTER} cy={CENTER} r={0.5} className="fill-gray-12" />
       {showLetterPair && (
         <>
-          <PointedSymbol char={letterIndex >= 0 ? ALPHABET[letterIndex] : "A"} pointer={pointer} radius={53} dotRadius={3.8} fontSize={4} />
-          <Lens symbols={ALPHABET} radius={40} dotRadius={3.2} fontSize={3.6} variant="light" angle={letterAngle} pointer={pointer} />
+          <PointedSymbol char={letterIndex >= 0 ? ALPHABET[letterIndex] : "A"} pointer={pointer} radius={OUTER_RADIUS} dotRadius={3.8} fontSize={4} />
+          <Lens symbols={ALPHABET} radius={INNER_RADIUS} dotRadius={3.2} fontSize={3.6} variant="shifted" angle={letterAngle} pointer={pointer} />
         </>
       )}
     </svg>
@@ -462,6 +595,64 @@ function usePlayback(
   }, [playIndex, plainText, setPlayIndex]);
 }
 
+/**
+ * Lays the Caesar visual onto the paper's grid, for while the sticky figure
+ * rests at the top of its sheet: `gap`, between the message and the wheel, puts
+ * the message's chips in the grid's cells, and `offset` moves it all so the
+ * wheel's center lands on a crossing. Once the figure sticks it slides over the
+ * grid, which scrolls with the paper. Below lg, where there's no grid, both are
+ * null and the visual keeps its own spacing.
+ */
+function useGridLayout(visual: React.RefObject<HTMLElement | null>) {
+  const [offset, setOffset] = useState<number | null>(null);
+  const [gap, setGap] = useState<number | null>(null);
+  useEffect(() => {
+    const element = visual.current;
+    const message = element?.firstElementChild;
+    const wheel = element?.querySelector("svg");
+    const grid = element?.closest("[data-paper]")?.querySelector<HTMLElement>("[data-paper-grid]");
+    // The sticky element and the figure it rests in.
+    let sticky = element?.parentElement ?? null;
+    while (sticky && getComputedStyle(sticky).position !== "sticky") sticky = sticky.parentElement;
+    const figure = sticky?.parentElement;
+    if (!element || !message || !wheel || !grid || !sticky || !figure) return;
+
+    const measure = () => {
+      if (grid.offsetParent === null) {
+        setOffset(null);
+        setGap(null);
+        return;
+      }
+      // Each measurement is between things that move together, so none
+      // depends on how far the page has scrolled or whether the figure is
+      // stuck. The wheel's place comes from the message's, not its own, so
+      // it doesn't matter what gap is in place while measuring.
+      const messageBox = message.getBoundingClientRect();
+      const wheelHeight = wheel.getBoundingClientRect().height;
+      // A whole number of cells from the message's top edge to the wheel's
+      // center, so both fall on the grid's lines. At least 16px apart.
+      let space = mod(-(messageBox.height + wheelHeight / 2), GRID_SIZE);
+      if (space < 16) space += GRID_SIZE;
+      const current = new DOMMatrix(getComputedStyle(element).transform).m42;
+      const center =
+        messageBox.top - current - sticky.getBoundingClientRect().top + messageBox.height + space + wheelHeight / 2;
+      const restingTop =
+        figure.getBoundingClientRect().top + Number.parseFloat(getComputedStyle(figure).paddingTop) - grid.getBoundingClientRect().top;
+      // The grid's lines run through the middle of each 1px row at 16px.
+      const past = mod(restingTop + center - (GRID_SIZE / 2 + 0.5), GRID_SIZE);
+      setGap(space);
+      setOffset(past <= GRID_SIZE / 2 ? -past : GRID_SIZE - past);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(message);
+    observer.observe(wheel);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [visual]);
+  return { offset, gap };
+}
+
 export function CaesarCipher() {
   // The first section encrypts the message; the next one shows the receiver
   // shifting the encrypted message back.
@@ -487,22 +678,33 @@ export function CaesarCipher() {
   // Stop playing if the figure moves on to another section.
   useEffect(() => () => setPlayIndex(null), [decrypting, setPlayIndex]);
 
-  return (
-    <div className="grid gap-y-8 justify-items-center w-full">
-      <CaesarWheel
-        shift={shift}
-        animatePointer={playing}
-        activeChar={activeIndex === null ? undefined : plainText[activeIndex]}
-        activeCipherChar={activeIndex === null ? undefined : cipherText[activeIndex]}
-      />
+  const visual = useRef<HTMLDivElement>(null);
+  const grid = useGridLayout(visual);
 
+  return (
+    <div
+      ref={visual}
+      className="grid gap-y-8 justify-items-center w-full"
+      style={
+        grid.gap === null ? undefined : { rowGap: grid.gap, transform: `translateY(${grid.offset}px)` }
+      }
+    >
+      {/* The message above the wheel: each character over what it becomes. */}
       <PairRow
+        fade={false}
         plainText={plainText}
         cipherText={cipherText}
         activeIndex={activeIndex}
         setActiveIndex={setHoverIndex}
         solved={solved && !playing}
         encodedUpTo={playing ? playIndex : undefined}
+      />
+
+      <CaesarWheel
+        shift={shift}
+        animatePointer={playing}
+        activeChar={activeIndex === null ? undefined : plainText[activeIndex]}
+        activeCipherChar={activeIndex === null ? undefined : cipherText[activeIndex]}
       />
     </div>
   );
@@ -520,6 +722,7 @@ function PairRow({
   solved = false,
   keyText,
   encodedUpTo,
+  fade = true,
 }: {
   plainText: string;
   cipherText: string;
@@ -530,13 +733,15 @@ function PairRow({
   keyText?: string;
   /** While playing, the characters after this one are not encoded yet. */
   encodedUpTo?: number;
+  /** Fade every other pair while one is active. */
+  fade?: boolean;
 }) {
-  const faded = activeIndex !== null;
+  const faded = fade && activeIndex !== null;
   // Moving between pairs keeps the pointer on the last one; it goes back to
   // the resting pair only once the mouse leaves the message entirely.
   return (
     <div
-      className={`flex flex-wrap justify-center gap-x-1 font-medium text-sm sm:text-base max-w-[500px] ${
+      className={`flex flex-wrap justify-center font-medium text-sm sm:text-base max-w-[500px] ${
         keyText ? "gap-y-12 pt-6" : "gap-y-6"
       }`}
       onMouseLeave={() => setActiveIndex(null)}
@@ -558,7 +763,7 @@ function PairRow({
                 onMouseEnter={() => setActiveIndex(index)}
                 onFocus={() => setActiveIndex(index)}
                 onBlur={() => setActiveIndex((current) => (current === index ? null : current))}
-                className="relative grid gap-y-2.5 rounded-full cursor-default outline-offset-4 focus-visible:outline-2 focus-visible:outline-blue-8"
+                className="relative grid gap-y-4 rounded-full cursor-default outline-offset-4 focus-visible:outline-2 focus-visible:outline-blue-8"
               >
                 {keyText && (
                   <span
@@ -571,15 +776,15 @@ function PairRow({
                 )}
                 {/* Joins the active pair, like the pointer on the wheel. */}
                 {active && (
-                  <span className="absolute left-1/2 -translate-x-1/2 inset-y-3.5 sm:inset-y-4 w-[1.5px] bg-gray-12" />
+                  <span className="absolute left-1/2 inset-y-3.5 sm:inset-y-4 w-px bg-gray-12" />
                 )}
                 <span
                   className={`relative grid place-items-center size-7 sm:size-8 rounded-full ${
                     active
                       ? "bg-gray-12 text-gray-1"
                       : faded
-                        ? "bg-gray-4 text-gray-9"
-                        : "bg-gray-3 ring ring-border"
+                        ? "bg-gray-2 text-gray-8 inset-ring inset-ring-gray-6"
+                        : "bg-gray-4 inset-ring inset-ring-gray-12"
                   }`}
                 >
                   {char}
@@ -587,14 +792,14 @@ function PairRow({
                 <span
                   className={`relative size-7 sm:size-8 rounded-full overflow-hidden ${
                     active && !encoded
-                      ? "bg-surface ring-2 ring-gray-12"
+                      ? "bg-surface inset-ring inset-ring-gray-12"
                       : active
-                      ? "bg-blue-9 text-white ring-2 ring-gray-12"
-                      : faded
-                        ? "bg-gray-4 text-gray-9"
-                        : solved
-                          ? "bg-blue-9 text-white"
-                          : "bg-surface ring ring-border"
+                        ? "bg-gray-12 text-gray-1"
+                        : faded
+                          ? "bg-surface text-gray-8 inset-ring inset-ring-gray-6"
+                          : solved
+                            ? "bg-blue-5 inset-ring inset-ring-gray-12"
+                            : "bg-surface inset-ring inset-ring-gray-12"
                   }`}
                 >
                   {/* A new shift slides the old letter out to the left and
@@ -1093,6 +1298,7 @@ export function VigenereCipher() {
         <span className="font-medium text-gray-12 tabular-nums">{Math.max(shift, 0)}</span>
       </p>
       <PairRow
+        fade={false}
         plainText={plainText}
         cipherText={cipherText}
         keyText={keyText}

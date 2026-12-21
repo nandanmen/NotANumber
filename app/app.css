@@ -217,3 +217,38 @@
     }
   }
 }
+
+/*
+  Crop marks: a 1px line along each edge that runs past the corners by
+  --crop-mark-overhang, like the trim lines on a printer's proof. Drawn on a
+  pseudo-element so the lines can sit outside the box; give a box that
+  clips its overflow (e.g. a scrolling <pre>) a wrapper with this instead.
+*/
+@utility crop-marks {
+  --crop-mark-overhang: 4px;
+  --crop-mark-color: rgb(0 0 0 / 0.12);
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--crop-mark-overhang) * -1);
+    pointer-events: none;
+    background-image:
+      linear-gradient(var(--crop-mark-color), var(--crop-mark-color)),
+      linear-gradient(var(--crop-mark-color), var(--crop-mark-color)),
+      linear-gradient(var(--crop-mark-color), var(--crop-mark-color)),
+      linear-gradient(var(--crop-mark-color), var(--crop-mark-color));
+    background-size:
+      100% 1px,
+      100% 1px,
+      1px 100%,
+      1px 100%;
+    background-position:
+      0 var(--crop-mark-overhang),
+      0 calc(100% - var(--crop-mark-overhang)),
+      var(--crop-mark-overhang) 0,
+      calc(100% - var(--crop-mark-overhang)) 0;
+    background-repeat: no-repeat;
+  }
+}

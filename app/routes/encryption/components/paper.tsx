@@ -52,19 +52,19 @@ function HoleMargin({ className }: { className: string }) {
   );
 }
 
-/** The spacing of the holes and the dots. */
-const GRID_SIZE = 32;
+/** The spacing of the holes and the grid lines. */
+export const GRID_SIZE = 32;
 
 /**
  * A sheet of paper under a Scroller: a hole margin on either side of its
- * text, and a dot grid behind its figures, the dots' rows level with the
- * holes. The Scroller lies flat on it.
+ * text, and a line grid behind its figures, its lines across running
+ * through the holes. The Scroller lies flat on it.
  */
 export function Paper({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
 
   // Pad the bottom so the sheet's height is a whole number of rows of the
-  // grid, ending on a full row of holes and dots. The observer measures the
+  // grid, ending on a full row of holes and grid. The observer measures the
   // content box, which leaves out that padding, so setting it doesn't
   // trigger another measurement.
   useLayoutEffect(() => {
@@ -101,14 +101,16 @@ export function Paper({ children }: { children: ReactNode }) {
       <HoleMargin className="col-[3/4] border-x" />
       <div
         aria-hidden="true"
+        data-paper-grid
         className="absolute inset-0 -z-10 col-[4/5] max-lg:hidden"
         style={{
           backgroundImage:
-            "radial-gradient(circle, rgb(0 0 0 / 0.14) 1px, transparent 1.5px)",
+            // A 1px line through the middle of each tile, across and down.
+            "linear-gradient(to right, transparent 16px, var(--color-border) 16px 17px, transparent 17px), linear-gradient(to bottom, transparent 16px, var(--color-border) 16px 17px, transparent 17px)",
           // 32px apart both ways, the holes' spacing. Centred across, so a
-          // dot column runs down the middle of the figures (which are centred
-          // in the column) at any width; from the top down, so the rows stay
-          // level with the holes.
+          // line runs down the middle of the figures (which are centred in
+          // the column) at any width; from the top down, so the lines across
+          // run through the holes.
           backgroundSize: "32px 32px",
           backgroundPosition: "50% 0",
         }}
