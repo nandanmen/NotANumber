@@ -79,7 +79,7 @@ export function SubscribeInput() {
         />
         <motion.button
           className={cn(
-            "flex h-10 w-10 shrink-0 items-center justify-center rounded-[4px] bg-blue8 dark:bg-blue9 dark:text-gray1",
+            "flex h-10 w-10 shrink-0 items-center justify-center rounded-[4px] bg-blue8",
             submitButtonClassNames[state],
           )}
           whileHover={{ scale: 0.95 }}

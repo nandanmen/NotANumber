@@ -39,7 +39,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Meta />
         <Links />
       </head>
-      <body className="font-sans antialiased bg-gray4 leading-relaxed">
+      <body className="font-sans antialiased bg-gray3 leading-relaxed">
         {children}
         <ScrollRestoration />
         <Scripts />

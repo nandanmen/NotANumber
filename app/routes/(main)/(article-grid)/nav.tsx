@@ -3,7 +3,18 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "~/lib/cn";
 import { Subscribe } from "../(content)/subscribe";
 
-export function Navbar({ showNotesLabel = false }) {
+export function Navbar({
+  showNotesLabel = false,
+  fullHeightWhenWide = false,
+}: {
+  showNotesLabel?: boolean;
+  /**
+   * On screens wide enough for the nav to sit beside the page's widest
+   * content (1840px: a full-width scroller is at most 1548px), keep the space
+   * above the bar when it sticks, so the logo doesn't ride up to the edge.
+   */
+  fullHeightWhenWide?: boolean;
+}) {
   const [hasScrolled, setHasScrolled] = useState(false);
   const [coversTitle, setCoversTitle] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
@@ -35,7 +46,14 @@ export function Navbar({ showNotesLabel = false }) {
     // The bar is 56px tall, with extra space above it at the top of the page.
     // Sticking with a negative top scrolls that space away, so the stuck bar
     // is the 56px part alone.
-    <header className="sticky -top-2 md:-top-6 w-full z-10">
+    <header
+      className={cn(
+        "sticky -top-2 md:-top-6 w-full z-10",
+        // Important: Tailwind sorts arbitrary min-[…] breakpoints before md:,
+        // so md:-top-6 would win otherwise.
+        fullHeightWhenWide && "min-[1840px]:top-0!",
+      )}
+    >
       {/* Bleeds out to the page edges. On desktop it stays transparent until
           the page scrolls, then gets the same background as on mobile. */}
       <div

@@ -17,7 +17,7 @@ export const ChangeIndicator = ({ value, children }) => {
 
   return (
     <motion.span
-      className="[--base-color:255,255,255] dark:[--base-color:75,75,75]"
+      className="[--base-color:255,255,255]"
       animate={state}
       variants={{
         active: {

@@ -1,19 +1,26 @@
-import { CaesarCipher, CaesarControls, CaesarDecryptControls, StrongerCiphers } from "./components/caesar-cipher";
+import {
+  CaesarCipher,
+  CaesarControls,
+  CaesarDecryptControls,
+  StrongerCiphers,
+} from "./components/caesar-cipher";
 import { EncryptedText } from "./components/encrypted-text";
 
-Your computer talks to another computer every time you visit a webpage on the Internet. This communication isn't direct—to get data from your computer to another, the data has to pass through a bunch of other computers called *routers* that know how to get your data from your computer to the destination computer on the Internet.
+Your computer talks to another computer every time you visit a webpage on the Internet. This communication isn't direct—to get data from your computer to another, the data has to pass through a bunch of other computers called _routers_ that know how to get your data from your computer to the destination computer on the Internet.
 
 Generally speaking, you want that data to remain hidden and unreadable to everyone except the computer you directed the message to. This way, any malicious code in the routers won't be able to read your message.
 
-But *how* do we do this? How do we encrypt the data in a way that only my computer and the intended destination computer can understand?
+But _how_ do we do this? How do we encrypt the data in a way that only my computer and the intended destination computer can understand?
 
 ## Caesar cipher
 
-We want to turn our message into a secret code that only we and the receiver know how to decode. One way of doing that is via a **Caesar cipher**.
+We need to devise a method to turn our message into a secret code that can only be decoded using a _secret key_. One of the oldest approaches to this is the **Caesar cipher**.
 
 <Scroller figure={<CaesarCipher />}>
 
-The Caesar cipher works by shifting each letter a fixed number of spaces along the alphabet—2, for example—looping back around to A once it passes Z:
+A Caesar cipher works by shifting each letter in the text a fixed number of positions along the alphabet, looping back around to A once it passes Z.
+
+Here, we're shifting each letter by two spaces such that A is encoded as C, B is encoded as D, C to E, and so on until Z, which gets encoded as B.
 
 ```
 A → C
@@ -56,7 +63,7 @@ Let's look at how to solve both these problems.
 
 ### Expanding the keys
 
-One way to drastically increase the number of possible keys is to map each letter to *any other letter*. This grows the number of keys from 26 to *26!* (around 4 x 10^26, a number with 26 zeroes).
+One way to drastically increase the number of possible keys is to map each letter to _any other letter_. This grows the number of keys from 26 to _26!_ (around 4 x 10^26, a number with 26 zeroes).
 
 The sheer number of keys makes it impossible to try out each one, but patterns nevertheless still persist. For example, if we know that the letter E is the most common letter in English, we can assume that the most common encoding maps to the letter E.
 
@@ -64,16 +71,16 @@ The sheer number of keys makes it impossible to try out each one, but patterns n
 
 ### Hiding patterns
 
-The reason the patterns keep sticking is that we're not doing anything to *change* the original data's pattern: every letter is mapped to another letter, so the frequencies of the letters don't change.
+The reason the patterns keep sticking is that we're not doing anything to _change_ the original data's pattern: every letter is mapped to another letter, so the frequencies of the letters don't change.
 
-What if the same letter is not *always* mapped to the same letter? This is the core idea behind the **Vigenère cipher**.
+What if the same letter is not _always_ mapped to the same letter? This is the core idea behind the **Vigenère cipher**.
 
 The cipher works by taking a random string of letters and using that to decide how much each letter should be shifted by.
 
 Say we want to use the word `key` as the key. To encode the text `abc`, we would:
 
 1. Start with the first letter A;
-2. Find the *alphabetic number* of the corresponding letter in the key: K is the first letter of `key`, and K is the **11th** letter of the alphabet;
+2. Find the _alphabetic number_ of the corresponding letter in the key: K is the first letter of `key`, and K is the **11th** letter of the alphabet;
 3. Shift A by 11, giving us K;
 4. A is now replaced by K;
 5. Repeat for each remaining letter in the text, mapping them to their corresponding letter in the key: B with E, C with Y.
@@ -93,7 +100,7 @@ This approach is called the **one-time pad** and is [mathematically proven to be
 1. The key is truly random;
 2. The key is never reused.
 
-Both of these conditions are rather difficult to meet in practice. If the key can never be reused, then we not only do we have to generate a new key every time we send a message, we have to also *securely send* that key to our receiver before every message.
+Both of these conditions are rather difficult to meet in practice. If the key can never be reused, then we not only do we have to generate a new key every time we send a message, we have to also _securely send_ that key to our receiver before every message.
 
 </Scroller>
 

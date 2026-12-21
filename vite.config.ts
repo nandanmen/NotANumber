@@ -101,6 +101,24 @@ export default defineConfig({
       "@use-it/interval": require.resolve("@use-it/interval/dist/interval.esm.js"),
     },
   },
+  environments: {
+    // Scan all of the app up front. Otherwise the Worker finds dependencies as
+    // pages import them, and each re-bundle breaks the running dev server with
+    // "There is a new version of the pre-bundle".
+    ssr: {
+      optimizeDeps: {
+        entries: [
+          "workers/app.ts",
+          "app/**/*.{ts,tsx}",
+          "!app/**/*.{client,test}.{ts,tsx}",
+          // Unused files that import packages which aren't installed; either
+          // one makes the whole scan fail.
+          "!app/lib/parse-algorithm.ts",
+          "!app/components/Sandbox/codemirror.ts",
+        ],
+      },
+    },
+  },
   plugins: [
     cloudflare({ viteEnvironment: { name: "ssr" } }),
     tailwindcss(),

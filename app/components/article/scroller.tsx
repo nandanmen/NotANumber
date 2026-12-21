@@ -241,7 +241,7 @@ export function Scroller({ children, figure }: ScrollerProps) {
       <div
         className={cn(
           "[--scroller-gutter-size:32px] [--scroller-padding:calc(var(--spacing)*8)] [--scroller-figure-padding:calc(var(--scroller-padding)*2)]",
-          "grid grid-cols-1 lg:grid-cols-[var(--scroller-gutter-size)_minmax(0,1fr)_minmax(0,1fr)_var(--scroller-gutter-size)] lg:my-18 first:mt-0 last:mb-0 [&:has(+_[data-scroller])]:mb-0 [[data-scroller]+&]:-mt-2 lg:bg-gray-2 lg:divide-x lg:divide-border lg:shadow w-full max-w-[calc(120ch+var(--scroller-padding)*4+var(--scroller-gutter-size)*2)] mx-auto",
+          "grid grid-cols-1 lg:grid-cols-[var(--scroller-gutter-size)_minmax(0,1fr)_minmax(0,1fr)_var(--scroller-gutter-size)] lg:my-18 first:mt-0 last:mb-0 [&:has(+_[data-scroller])]:mb-0 [[data-scroller]+&]:-mt-2 lg:relative lg:z-1 lg:bg-gray-1 lg:divide-x lg:divide-border lg:shadow w-full max-w-[calc(120ch+var(--scroller-padding)*4+var(--scroller-gutter-size)*2)] mx-auto",
         )}
         data-scroller
         data-full-width
@@ -358,7 +358,7 @@ function InlineFigure({
   return (
     <ScrollerContext value={state}>
       {/* Stretched to the screen's edges on a darker background. */}
-      <div className="lg:hidden [container-type:inline-size] mx-[calc(50%-50vw)] bg-gray-3 py-8">
+      <div className="lg:hidden [container-type:inline-size] mx-[calc(50%-50vw)] bg-gray-1 py-8">
         {/* flow-root keeps a figure's negative margins (trimming empty space)
             from pulling this box up over the text around it. */}
         <div className="relative flow-root [--grid-size:12.5cqw]">{figure}</div>

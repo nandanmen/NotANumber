@@ -58,11 +58,11 @@ export function StepWrapper({
   const ringClass =
     variant === "error"
       ? "ring-red-500 shadow-red-500/20"
-      : "ring-black/20 dark:ring-neutral-800 shadow-black/7";
+      : "ring-black/20 shadow-black/7";
   const connectorClass =
     variant === "error"
       ? "border-red-500"
-      : "border-black/20 dark:border-neutral-700";
+      : "border-black/20";
   return (
     <div className={cn("w-fit", wrapperClassName)}>
       <div
@@ -75,18 +75,18 @@ export function StepWrapper({
       />
       <motion.div
         className={cn(
-          "bg-surface dark:bg-neutral-900 w-fit rounded-lg ring-3 shadow-md text-base relative z-20 min-w-[100px]",
+          "bg-surface w-fit rounded-lg ring-3 shadow-md text-base relative z-20 min-w-[100px]",
           ringClass,
           variant === "skipped" &&
-            "bg-neutral-50 dark:bg-neutral-950 text-muted dark:text-neutral-600 shadow-none ring-black/15",
+            "bg-neutral-50 text-muted shadow-none ring-black/15",
           className,
         )}
         {...props}
       >
         <header
           className={cn(
-            "text-muted py-1 px-2 flex justify-between bg-neutral-50 dark:bg-neutral-950 border-b rounded-t-lg border-color dark:text-neutral-400",
-            variant === "skipped" && "bg-neutral-100 dark:text-neutral-600",
+            "text-muted py-1 px-2 flex justify-between bg-neutral-50 border-b rounded-t-lg border-color",
+            variant === "skipped" && "bg-neutral-100",
           )}
         >
           <p className="font-mono text-xs">{type}</p>
@@ -96,7 +96,7 @@ export function StepWrapper({
       </motion.div>
       <div
         className={cn(
-          "size-3 border bg-surface dark:bg-neutral-800 rounded-sm -mt-1.5 relative z-30 mx-auto transition-colors duration-200",
+          "size-3 border bg-surface rounded-sm -mt-1.5 relative z-30 mx-auto transition-colors duration-200",
           connectorClass,
         )}
       />
@@ -146,7 +146,7 @@ export function Step({
         className={cn(
           "pr-2.5 pl-2 py-2 flex",
           !showStaticState &&
-            "border-0 border-b border-dashed border-color dark:border-neutral-700",
+            "border-0 border-b border-dashed border-color",
           isPending ? "gap-1.5" : "gap-1",
           isFailed && "text-error",
         )}

@@ -183,20 +183,9 @@
       background: var(--color-gray7);
       padding: 2px;
       font-size: 0.875rem;
-      @variant dark {
-        background: var(--color-gray4);
-      }
     }
     & [data-theme="dark"] {
       display: none;
-    }
-    @variant dark {
-      & [data-theme="light"] {
-        display: none;
-      }
-      & [data-theme="dark"] {
-        display: revert;
-      }
     }
     & [data-rehype-pretty-code-fragment] pre,
     & > pre {
@@ -210,10 +199,6 @@
       overflow-x: auto;
       background: var(--color-gray4);
       position: relative;
-      @variant dark {
-        border-color: var(--color-gray6);
-        background: var(--color-gray2);
-      }
     }
     & blockquote {
       padding-left: --spacing(4);
