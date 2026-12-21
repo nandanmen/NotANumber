@@ -83,8 +83,12 @@ export function Paper({ children }: { children: ReactNode }) {
     <div
       ref={ref}
       data-full-width
+      data-paper
       className={cn(
         "relative isolate col-span-full grid grid-cols-subgrid my-6 lg:my-10",
+        // Sheets one after another sit 8px apart: no margin between them,
+        // and the second pulled up over 16px of the article's 24px row gap.
+        "lg:[&:has(+[data-paper])]:mb-0 lg:[[data-paper]+&]:-mt-4",
         "lg:bg-gray-1 lg:shadow-[0_1px_3px_rgb(0_0_0/0.06)] lg:pb-(--paper-fill,0px)",
         // The Scroller spans the text, the hole margin and the figures.
         "[&>[data-scroller]]:col-span-full lg:[&>[data-scroller]]:col-[2/-1] max-lg:[&>[data-scroller]]:px-5",

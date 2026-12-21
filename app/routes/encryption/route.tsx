@@ -120,10 +120,11 @@ export default function Encryption() {
       {/* Below lg: one column of text, with figures and Scrollers full width.
           From lg: hole margin, text, hole margin, figures (see Paper), edge to
           edge up to the width the Scrollers used to be capped at (120ch of
-          text and figures, their padding, and two hole margins). */}
+          text and figures in their 18px type, which is 135ch at this 16px,
+          their padding, and two hole margins). */}
       <article
         id="encryption-article"
-        className="-mx-5 lg:mx-0 lg:w-[calc(100%+2.5rem)] lg:max-w-[calc(120ch+var(--spacing)*32+64px)] lg:justify-self-center mt-6 text-lg leading-relaxed grid grid-cols-[minmax(1.25rem,1fr)_minmax(0,60ch)_minmax(1.25rem,1fr)] lg:grid-cols-[32px_minmax(0,1fr)_32px_minmax(0,1fr)] gap-y-6 [&>*:not([data-full-width])]:col-start-2 lg:[&>*:not([data-full-width])]:mx-14 lg:[&>*:not([data-full-width])]:max-w-[60ch] [&>*[data-full-width]]:col-span-full [&_:not(pre)>code]:bg-surface [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:rounded-sm [&_:not(pre)>code]:ring-1 [&_:not(pre)>code]:ring-border [&_:not(pre)>code]:text-[0.875em] [&_:not(pre)>code]:whitespace-nowrap"
+        className="-mx-5 lg:mx-0 lg:w-[calc(100%+2.5rem)] lg:max-w-[calc(135ch+var(--spacing)*32+64px)] lg:justify-self-center mt-6 text-base leading-relaxed grid grid-cols-[minmax(1.25rem,1fr)_minmax(0,60ch)_minmax(1.25rem,1fr)] lg:grid-cols-[32px_minmax(0,1fr)_32px_minmax(0,1fr)] gap-y-6 [&>*:not([data-full-width])]:col-start-2 lg:[&>*:not([data-full-width])]:mx-14 lg:[&>*:not([data-full-width])]:max-w-[60ch] [&>*[data-full-width]]:col-span-full [&_:not(pre)>code]:bg-surface [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:rounded-sm [&_:not(pre)>code]:ring-1 [&_:not(pre)>code]:ring-border [&_:not(pre)>code]:text-[0.875em] [&_:not(pre)>code]:whitespace-nowrap"
       >
         <header className="pb-4">
           <h1 className="text-[56px] font-serif max-lg:leading-[1.05]">

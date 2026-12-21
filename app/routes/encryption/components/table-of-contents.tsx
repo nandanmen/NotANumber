@@ -66,11 +66,11 @@ export function TableOfContents({ selector }: { selector: string }) {
   }, [selector]);
 
   return (
-    // pt-1 puts the first entry on the baseline of the article's first line
-    // (text-lg, leading-relaxed) beside it.
+    // pt-[5px] puts the first entry on the baseline of the article's first line
+    // (text-base, leading-relaxed) beside it.
     <nav
       aria-label="Table of contents"
-      className="pt-1 text-base leading-snug border-l border-border pl-8"
+      className="pt-[5px] text-sm leading-snug border-l border-border pl-8"
     >
       <ol className="grid gap-y-2.5">
         {entries.map((entry) => (
