@@ -123,16 +123,20 @@ function Ring({
   faded = false,
   keep,
   outlined,
+  highlighted,
   ...symbol
 }: RingProps & {
   /** A symbol to outline in black, like the lines. */
   outlined?: string;
+  /** A symbol to pick out in solid ink. */
+  highlighted?: string;
 }) {
   const step = 360 / symbols.length;
   return (
     <g>
       {[...symbols].map((char, index) => {
-        const styles = (faded && char !== keep ? FADED_STYLES : DOT_STYLES)[variant];
+        const styles =
+          char === highlighted ? DOT_STYLES.dark : (faded && char !== keep ? FADED_STYLES : DOT_STYLES)[variant];
         const outline = char === outlined;
         return (
           <Placed key={char} offset={index * step} radius={radius} angle={angle}>
@@ -364,6 +368,34 @@ function brokenCircle(r: number, angle = 0) {
   return `M ${from.x} ${from.y} A ${r} ${r} 0 1 1 ${to.x} ${to.y}`;
 }
 
+/** A circle of radius `r`, broken wherever a line at one of `angles` crosses it. */
+function circleBrokenAt(r: number, angles: number[]) {
+  const gap = ((EDGE_GAP / r) * 180) / Math.PI;
+  const sorted = [...angles].sort((a, b) => a - b);
+  return sorted
+    .map((angle, index) => {
+      const next = index + 1 < sorted.length ? sorted[index + 1] : sorted[0] + 360;
+      const from = polar(angle + gap, r);
+      const to = polar(next - gap, r);
+      const large = next - angle - 2 * gap > 180 ? 1 : 0;
+      return `M ${from.x} ${from.y} A ${r} ${r} 0 ${large} 1 ${to.x} ${to.y}`;
+    })
+    .join(" ");
+}
+
+/**
+ * The square grid of dots that fills a wheel's band, 8px apart. It sits half a
+ * step off the wheel's center: the band's edges fall on whole steps, so this
+ * keeps the dots off them, the nearest coming half a step short of an edge.
+ */
+function BandDots({ id }: { id: string }) {
+  return (
+    <pattern id={id} patternUnits="userSpaceOnUse" x={CENTER} y={CENTER} width={DOT_SPACING} height={DOT_SPACING}>
+      <circle cx={DOT_SPACING / 2} cy={DOT_SPACING / 2} r={0.24} className="fill-gray-9" />
+    </pattern>
+  );
+}
+
 /** A ring between two radii, as one path to fill with the even-odd rule. */
 function annulus(inner: number, outer: number) {
   const circle = (r: number) => `M ${CENTER - r} ${CENTER} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
@@ -499,19 +531,7 @@ function CaesarWheel({
       viewBox={`0 0 ${SIZE} ${SIZE}`}
     >
       <defs>
-        {/* A square grid of dots, half a step off the wheel's center. The
-            band's edges fall on whole steps, so this keeps the dots off them:
-            the nearest come half a step short of an edge. */}
-        <pattern
-          id={dotsId}
-          patternUnits="userSpaceOnUse"
-          x={CENTER}
-          y={CENTER}
-          width={DOT_SPACING}
-          height={DOT_SPACING}
-        >
-          <circle cx={DOT_SPACING / 2} cy={DOT_SPACING / 2} r={0.24} className="fill-gray-9" />
-        </pattern>
+        <BandDots id={dotsId} />
       </defs>
 
       {/* The paper's color from the inner band's edge out to the plain ring's
@@ -1039,28 +1059,26 @@ function useSlotAngles(key: string) {
   return angles;
 }
 
-// The key's symbols: white dots outlined in black, like the line joining each pair.
-const KEY_STYLES = { dot: "fill-surface stroke-gray-12", text: "fill-gray-12" };
-
-/** A scrambled ring: each symbol sits at its own angle rather than an even step. */
+/**
+ * A scrambled ring: each symbol sits at its own angle rather than an even step.
+ * White chips outlined in ink, like the shifted ring, with `highlighted` picked
+ * out in solid ink.
+ */
 function KeyRing({
   symbols,
   angles,
   radius,
-  faded = false,
-  keep,
+  highlighted,
   ...symbol
-}: Omit<RingProps, "angle" | "variant"> & { angles: Map<string, MotionValue<number>> }) {
+}: Omit<RingProps, "angle" | "variant" | "faded" | "keep"> & {
+  angles: Map<string, MotionValue<number>>;
+  highlighted?: string;
+}) {
   return (
     <g>
       {[...symbols].map((char) => (
         <Orbiting key={char} offset={0} radius={radius} angle={angles.get(char) as MotionValue<number>}>
-          <Symbol
-            char={char}
-            styles={faded && char !== keep ? FADED_STYLES.light : KEY_STYLES}
-            strokeWidth={0.5}
-            {...symbol}
-          />
+          <Symbol char={char} styles={char === highlighted ? DOT_STYLES.dark : DOT_STYLES.shifted} hairline {...symbol} />
         </Orbiting>
       ))}
     </g>
@@ -1071,38 +1089,18 @@ function KeyRing({
  * One line per pair, from each plain symbol out to the slot holding its
  * substitute. The lines stay put; a shuffle moves the substitutes along them.
  */
-function PairLines({
-  symbols,
-  from,
-  to,
-  faded,
-  keep,
-}: {
-  symbols: string;
-  from: number;
-  to: number;
-  faded: boolean;
-  keep?: string;
-}) {
+function PairLines({ symbols, from, to }: { symbols: string; from: number; to: number }) {
   const step = 360 / symbols.length;
   return (
     <g>
       {[...symbols].map((char, index) => {
         const start = polar(index * step, from);
         const end = polar(index * step, to);
-        const muted = faded && char !== keep;
         return (
           <g key={char}>
-            <line
-              x1={start.x}
-              y1={start.y}
-              x2={end.x}
-              y2={end.y}
-              className={muted ? "stroke-gray-6" : "stroke-gray-12"}
-              strokeWidth={0.5}
-            />
+            <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} className="stroke-gray-12" {...HAIRLINE} />
             {/* Marks the slot, visible while its substitute is away. */}
-            <circle cx={end.x} cy={end.y} r={0.8} className={muted ? "fill-gray-6" : "fill-gray-12"} />
+            <circle cx={end.x} cy={end.y} r={0.6} className="fill-gray-12" />
           </g>
         );
       })}
@@ -1121,7 +1119,7 @@ export function SubstitutionCipher() {
   const cipherText = substitute(plainText, key);
   const letterAngles = useSlotAngles(key.letters);
 
-  // Hovering or focusing a character fades every pair but its own, as does
+  // Hovering or focusing a character picks its pair out in solid ink, as does
   // playing through the message.
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [playIndex, setPlayIndex] = useState<number | null>(null);
@@ -1130,10 +1128,27 @@ export function SubstitutionCipher() {
   const activeIndex = playing ? (playIndex >= 0 ? playIndex : null) : hoverIndex;
   const activeChar = activeIndex === null ? undefined : plainText[activeIndex];
   const activeCipherChar = activeIndex === null ? undefined : cipherText[activeIndex];
-  const faded = activeIndex !== null;
+  const dotsId = `dots${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const visual = useRef<HTMLDivElement>(null);
+  const grid = useGridLayout(visual);
+  const step = 360 / ALPHABET.length;
 
   return (
-    <div className="grid gap-y-8 justify-items-center w-full">
+    <div
+      ref={visual}
+      className="grid gap-y-8 justify-items-center w-full"
+      style={grid.gap === null ? undefined : { rowGap: grid.gap, transform: `translateY(${grid.offset}px)` }}
+    >
+      {/* The message above the wheel: each character over what it becomes. */}
+      <PairRow
+        fade={false}
+        plainText={plainText}
+        cipherText={cipherText}
+        activeIndex={activeIndex}
+        setActiveIndex={setHoverIndex}
+        encodedUpTo={playing ? playIndex : undefined}
+      />
+
       <svg
         aria-label={`Substitution cipher wheel: ${[...ALPHABET]
           .map((char) => `${char} becomes ${substitute(char, key)}`)
@@ -1142,24 +1157,29 @@ export function SubstitutionCipher() {
         role="img"
         viewBox={`0 0 ${SIZE} ${SIZE}`}
       >
-        <circle cx={CENTER} cy={CENTER} r={40} className="fill-none stroke-gray-3" strokeWidth={12.5} />
+        <defs>
+          <BandDots id={dotsId} />
+        </defs>
+        {/* The same face as the Caesar wheel: the paper's color behind the
+            rings, a dotted band under the key, and the plain ring's edge. */}
+        <path d={annulus(BAND_INNER_RADIUS, OUTER_RADIUS)} fillRule="evenodd" className="fill-page lg:fill-gray-1" />
+        <path d={annulus(BAND_INNER_RADIUS, BAND_OUTER_RADIUS)} fillRule="evenodd" fill={`url(#${dotsId})`} />
+        <circle cx={CENTER} cy={CENTER} r={BAND_INNER_RADIUS} className="fill-none stroke-gray-12" {...HAIRLINE} />
+        {/* The band's outer edge, broken wherever a pair's line crosses it. */}
+        <path
+          d={circleBrokenAt(BAND_OUTER_RADIUS, [...ALPHABET].map((_, index) => index * step))}
+          className="fill-none stroke-gray-12"
+          {...HAIRLINE}
+        />
+        <circle cx={CENTER} cy={CENTER} r={OUTER_RADIUS} className="fill-none stroke-gray-12" {...HAIRLINE} />
 
         {/* A line from each plain symbol to the one it becomes, under the
             chips. */}
-        <PairLines symbols={ALPHABET} from={53} to={40} faded={faded} keep={activeChar} />
+        <PairLines symbols={ALPHABET} from={OUTER_RADIUS} to={INNER_RADIUS} />
 
-        <Ring symbols={ALPHABET} radius={53} dotRadius={3.8} fontSize={4} variant="dark" faded={faded} keep={activeChar} />
-        <KeyRing symbols={key.letters} angles={letterAngles} radius={40} dotRadius={3.2} fontSize={3.6} faded={faded} keep={activeCipherChar} />
-
+        <Ring symbols={ALPHABET} radius={OUTER_RADIUS} dotRadius={3.8} fontSize={4} variant="plain" hairline highlighted={activeChar} />
+        <KeyRing symbols={key.letters} angles={letterAngles} radius={INNER_RADIUS} dotRadius={3.2} fontSize={3.6} highlighted={activeCipherChar} />
       </svg>
-
-      <PairRow
-        plainText={plainText}
-        cipherText={cipherText}
-        activeIndex={activeIndex}
-        setActiveIndex={setHoverIndex}
-        encodedUpTo={playing ? playIndex : undefined}
-      />
 
       <div className="flex gap-2">
         <PlayButton small playing={playing} onToggle={() => setPlayIndex(playing ? null : -1)} />
