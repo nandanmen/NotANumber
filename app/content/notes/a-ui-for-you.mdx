@@ -1,3 +1,11 @@
+import {
+  FailedDeploy,
+  HighBill,
+  LatencySpike,
+  NewDatabase,
+  RiskyMigration,
+} from "./a-ui-for-you/scenarios";
+
 export const metadata = {
   title: "A UI for you",
   date: "2026-12-21",
@@ -61,18 +69,32 @@ Let’s take a look at a few scenarios.
 1. Your latest deploy failed because you forgot to set a new secret variable.
    - Chat → “Why did my build fail?”
    - Proactive → “Set secret STRIPE_KEY”
+
+   <FailedDeploy />
+
 2. You visit the metrics page because your app feels slow and you notice your API’s latency is spiking.
    - Chat → “Why is my latency spiking?”
    - Proactive → “Roll back to v123” / “PR a fix to stop leaky connections”
+
+   <LatencySpike />
+
 3. You receive an email that your bill is 200% over your monthly average.
    - Chat → “Why did my bill go up?”
    - Proactive → “Turn off 20 unused previews”
+
+   <HighBill />
+
 4. You go to your application’s page after creating a new database.
    - Chat → “How do I connect my new database to my app?”
    - Proactive → “Connect database”
+
+   <NewDatabase />
+
 5. You’re about to deploy a migration that drops a table that’s still being read by another service.
    - Chat → Nothing, because you didn’t realize it’s still being used
    - Proactive → “Make a PR to the API to stop reading from the table” / “Deploy anyway”
+
+   <RiskyMigration />
 
 ---
 
