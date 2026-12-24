@@ -1,4 +1,5 @@
 import {
+  CaesarBreakControls,
   CaesarCipher,
   CaesarControls,
   CaesarDecryptControls,
@@ -42,7 +43,9 @@ The receiver can now read the original message by shifting each letter back by t
 
 ---
 
-While the Caesar cipher certainly works, it doesn't do a very good job of keeping your messages secret. The cipher itself is quite easy to break.
+While the Caesar cipher certainly works, it doesn't do a very good job of keeping your messages secret. The cipher itself is quite easy to break: the key is one of only 25 possible values (one for each letter of the alphabet, except 0) so you can simply try each one and see which message makes sense:
+
+<CaesarBreakControls />
 
 </Scroller>
 

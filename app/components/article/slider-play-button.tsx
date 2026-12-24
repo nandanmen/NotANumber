@@ -1,6 +1,6 @@
 /**
- * A primary button drawn like the boxed slider: a blue box the ruler's height,
- * with crop marks running past its corners.
+ * A secondary button drawn like the boxed slider: a white box the ruler's
+ * height, with crop marks running past its corners.
  */
 export function SliderPlayButton({
   playing = false,
@@ -14,14 +14,14 @@ export function SliderPlayButton({
   return (
     // The margin centres it on the ruler, which starts 4px down its row.
     <div
-      className={`crop-marks mt-1 ${disabled ? "[--crop-mark-color:var(--color-gray-10)]" : "[--crop-mark-color:var(--color-blue-9)]"}`}
+      className={`crop-marks mt-1 ${disabled ? "[--crop-mark-color:var(--color-gray-10)]" : "[--crop-mark-color:var(--color-gray-12)]"}`}
     >
       <button
         type="button"
         aria-label={playing ? "Stop" : "Play"}
         disabled={disabled}
         onClick={onToggle}
-        className="grid size-8 place-items-center bg-blue-9 text-white cursor-pointer hover:bg-blue-9/85 disabled:bg-gray-10 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-8"
+        className="grid size-8 place-items-center bg-surface text-gray-12 cursor-pointer hover:bg-gray-3 disabled:text-gray-10 disabled:cursor-not-allowed disabled:hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-8"
       >
         <svg
           viewBox="0 0 16 16"

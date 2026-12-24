@@ -39,6 +39,20 @@ const decryptShiftAtom = atom(0);
 const playIndexAtom = atom<number | null>(null);
 const PLAY_STEP_MS = 700;
 
+// Intercepted messages for the reader to break, short enough for the figure.
+// Paired with their keys by hand, so no ciphertext spells anything unfortunate.
+const MYSTERIES = [
+  { message: "Meet at dawn", key: 7 },
+  { message: "Bring snacks", key: 11 },
+  { message: "Feed the cat", key: 15 },
+  { message: "The cake is gone", key: 4 },
+  { message: "Run for it", key: 21 },
+];
+// A fixed one until the page is in the browser, so the server draws the same.
+const mysteryAtom = atom({ ...MYSTERIES[0], picked: false });
+// The key the reader is trying on it.
+const guessAtom = atom(0);
+
 const SPRING = { stiffness: 200, damping: 24 };
 
 function mod(n: number, m: number) {
@@ -688,15 +702,34 @@ function useGridLayout(visual: React.RefObject<HTMLElement | null>) {
 export function CaesarCipher() {
   // The first section encrypts the message; the next one shows the receiver
   // shifting the encrypted message back.
-  const decrypting = useScroller().activeSection >= 1;
+  const { activeSection } = useScroller();
+  const decrypting = activeSection === 1;
+  // The third section: a message with an unknown key, to try them all on.
+  const breaking = activeSection >= 2;
+  const [mystery, setMystery] = useAtom(mysteryAtom);
+  const guess = useAtomValue(guessAtom);
+  useEffect(() => {
+    setMystery((current) =>
+      current.picked
+        ? current
+        : { ...MYSTERIES[Math.floor(Math.random() * MYSTERIES.length)], picked: true },
+    );
+  }, [setMystery]);
   const message = useAtomValue(messageAtom).toUpperCase();
   const encryptShift = useAtomValue(shiftAtom);
   const decryptShift = useAtomValue(decryptShiftAtom);
-  const plainText = decrypting ? encrypt(message, encryptShift) : message;
-  const shift = decrypting ? decryptShift : encryptShift;
+  // What goes into the wheel, and how far the wheel is turned.
+  const plainText = breaking
+    ? encrypt(mystery.message, mystery.key)
+    : decrypting
+      ? encrypt(message, encryptShift)
+      : message;
+  const shift = breaking ? -guess : decrypting ? decryptShift : encryptShift;
   const cipherText = encrypt(plainText, shift);
   // The receiver has found the shift that undoes the sender's.
-  const solved = decrypting && isUndone(encryptShift, decryptShift);
+  const solved = breaking
+    ? isUndone(mystery.key, -guess)
+    : decrypting && isUndone(encryptShift, decryptShift);
 
   // The message character being hovered or focused, if any. The wheel points
   // at its pair; otherwise it rests on A.
@@ -708,7 +741,7 @@ export function CaesarCipher() {
   const activeIndex = playing ? (playIndex >= 0 ? playIndex : null) : hoverIndex;
 
   // Stop playing if the figure moves on to another section.
-  useEffect(() => () => setPlayIndex(null), [decrypting, setPlayIndex]);
+  useEffect(() => () => setPlayIndex(null), [decrypting, breaking, setPlayIndex]);
 
   const visual = useRef<HTMLDivElement>(null);
   const grid = useGridLayout(visual);
@@ -888,7 +921,7 @@ function PairRow({
                         : faded
                           ? "bg-surface text-gray-8 inset-ring inset-ring-gray-6"
                           : solved
-                            ? "bg-blue-5 inset-ring inset-ring-gray-12"
+                            ? "bg-blue-9 text-white inset-ring inset-ring-gray-12"
                             : "bg-surface inset-ring inset-ring-gray-12"
                   }`}
                 >
@@ -952,6 +985,46 @@ export function CaesarDecryptControls() {
 }
 
 const MAX_SHIFT = ALPHABET.length - 1;
+
+/** The attacker's controls: try every key on the intercepted message. */
+export function CaesarBreakControls() {
+  const [guess, setGuess] = useAtom(guessAtom);
+  const [mystery, setMystery] = useAtom(mysteryAtom);
+  const active = useIsSectionActive();
+
+  // Any message but the one showing, with the guess started over.
+  const newText = () => {
+    const others = MYSTERIES.filter(({ message }) => message !== mystery.message);
+    setMystery({ ...others[Math.floor(Math.random() * others.length)], picked: true });
+    setGuess(0);
+  };
+
+  return (
+    <div className="grid gap-y-3 text-base">
+      <Slider
+        variant="boxed"
+        label="Key"
+        max={MAX_SHIFT}
+        disabled={!active}
+        value={guess}
+        highlighted={guess === mystery.key}
+        onChange={(next) => {
+          playLockTicks(next - guess);
+          setGuess(next);
+        }}
+      />
+      {/* Drawn like the slider's play button. */}
+      <button
+        type="button"
+        disabled={!active}
+        onClick={newText}
+        className="justify-self-start crop-marks [--crop-mark-color:var(--color-gray-12)] h-8 px-3 bg-surface text-sm text-gray-12 cursor-pointer hover:bg-gray-3 focus-visible:outline-2 focus-visible:outline-blue-8 disabled:text-gray-10 disabled:cursor-not-allowed disabled:hover:bg-surface disabled:[--crop-mark-color:var(--color-gray-10)]"
+      >
+        New text
+      </button>
+    </div>
+  );
+}
 
 /** The Caesar figure's play button, shared by both of its sections. */
 function CaesarPlayButton({ disabled }: { disabled: boolean }) {
