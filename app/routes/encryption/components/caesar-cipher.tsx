@@ -1,6 +1,6 @@
 import { Slider } from "~/components/article/slider";
 import { SliderPlayButton } from "~/components/article/slider-play-button";
-import { atom, useAtom, useAtomValue } from "jotai";
+import { atom, useAtom, useAtomValue, useSetAtom } from "jotai";
 import {
   type MotionValue,
   animate,
@@ -21,7 +21,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { useIsSectionActive, useScroller } from "~/components/article/scroller";
+import { CropButton } from "~/components/article/crop-button";
+import {
+  type FigurePlacement,
+  useIsSectionActive,
+  useScroller,
+} from "~/components/article/scroller";
 import { playLockTicks } from "./lock-tick";
 import { GRID_SIZE } from "./paper";
 
@@ -1013,15 +1018,9 @@ export function CaesarBreakControls() {
           setGuess(next);
         }}
       />
-      {/* Drawn like the slider's play button. */}
-      <button
-        type="button"
-        disabled={!active}
-        onClick={newText}
-        className="justify-self-start crop-marks [--crop-mark-color:var(--color-gray-12)] h-8 px-3 bg-surface text-sm text-gray-12 cursor-pointer hover:bg-gray-3 focus-visible:outline-2 focus-visible:outline-blue-8 disabled:text-gray-10 disabled:cursor-not-allowed disabled:hover:bg-surface disabled:[--crop-mark-color:var(--color-gray-10)]"
-      >
+      <CropButton className="justify-self-start" disabled={!active} onClick={newText}>
         New text
-      </button>
+      </CropButton>
     </div>
   );
 }
@@ -1074,6 +1073,9 @@ function PlayButton({
 const INITIAL_KEY = { letters: "QWERTYUIOPASDFGHJKLZXCVBNM" };
 
 type SubstitutionKey = typeof INITIAL_KEY;
+// Shared by the substitution figure and its buttons in the text.
+const substitutionKeyAtom = atom<SubstitutionKey>(INITIAL_KEY);
+const substitutionPlayAtom = atom<number | null>(null);
 
 function shuffle(symbols: string) {
   const chars = [...symbols];
@@ -1173,7 +1175,7 @@ function PairLines({ symbols, from, to }: { symbols: string; from: number; to: n
  * along.
  */
 export function SubstitutionCipher() {
-  const [key, setKey] = useState(INITIAL_KEY);
+  const key = useAtomValue(substitutionKeyAtom);
   const plainText = useAtomValue(messageAtom).toUpperCase();
   const cipherText = substitute(plainText, key);
   const letterAngles = useSlotAngles(key.letters);
@@ -1181,10 +1183,12 @@ export function SubstitutionCipher() {
   // Hovering or focusing a character picks its pair out in solid ink, as does
   // playing through the message.
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
-  const [playIndex, setPlayIndex] = useState<number | null>(null);
+  const [playIndex, setPlayIndex] = useAtom(substitutionPlayAtom);
   usePlayback(plainText, playIndex, setPlayIndex);
   const playing = playIndex !== null;
   const activeIndex = playing ? (playIndex >= 0 ? playIndex : null) : hoverIndex;
+  // Stop playing if the figure moves on to another section.
+  useEffect(() => () => setPlayIndex(null), [setPlayIndex]);
   const activeChar = activeIndex === null ? undefined : plainText[activeIndex];
   const activeCipherChar = activeIndex === null ? undefined : cipherText[activeIndex];
   const dotsId = `dots${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
@@ -1240,19 +1244,45 @@ export function SubstitutionCipher() {
         <KeyRing symbols={key.letters} angles={letterAngles} radius={INNER_RADIUS} dotRadius={3.2} fontSize={3.6} highlighted={activeCipherChar} />
       </svg>
 
-      <div className="flex gap-2">
-        <PlayButton small playing={playing} onToggle={() => setPlayIndex(playing ? null : -1)} />
-        <button
-          type="button"
-          onClick={() => setKey((current) => ({ letters: shuffle(current.letters) }))}
-          className="h-8 px-3 rounded-md bg-gray-3 ring ring-border text-sm hover:bg-gray-4 focus-visible:outline-2 focus-visible:outline-blue-8"
-        >
-          Shuffle key
-        </button>
-      </div>
     </div>
   );
 }
+
+/** The substitution figure's buttons, set in the text beside it. */
+export function SubstitutionControls() {
+  const setKey = useSetAtom(substitutionKeyAtom);
+  const [playIndex, setPlayIndex] = useAtom(substitutionPlayAtom);
+  const active = useIsSectionActive();
+  const playing = playIndex !== null;
+
+  return (
+    <div className="flex gap-3">
+      <CropButton
+        className="w-8 px-0!"
+        aria-label={playing ? "Stop" : "Play"}
+        disabled={!active}
+        onClick={() => setPlayIndex(playing ? null : -1)}
+      >
+        <svg viewBox="0 0 16 16" className="size-4 fill-current" aria-hidden="true">
+          {playing ? (
+            <rect x="3.5" y="3.5" width="9" height="9" rx="1.5" />
+          ) : (
+            <path d="M5 3.2v9.6a.8.8 0 0 0 1.2.7l7.6-4.8a.8.8 0 0 0 0-1.4L6.2 2.5A.8.8 0 0 0 5 3.2Z" />
+          )}
+        </svg>
+      </CropButton>
+      <CropButton
+        disabled={!active}
+        onClick={() => setKey((current) => ({ letters: shuffle(current.letters) }))}
+      >
+        Shuffle key
+      </CropButton>
+    </div>
+  );
+}
+
+// On small screens, the figure shows up right below its buttons.
+SubstitutionControls.figurePlacement = "after" satisfies FigurePlacement;
 
 // A fixed starting key, so the server and the browser agree.
 const INITIAL_VIGENERE_KEY = "LEMON";

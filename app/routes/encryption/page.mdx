@@ -3,6 +3,7 @@ import {
   CaesarCipher,
   CaesarControls,
   CaesarDecryptControls,
+  SubstitutionControls,
   StrongerCiphers,
 } from "./components/caesar-cipher";
 import { EncryptedText } from "./components/encrypted-text";
@@ -53,7 +54,9 @@ While the Caesar cipher certainly works, it doesn't do a very good job of keepin
 
 ### Expanding the keys
 
-One way to drastically increase the number of possible keys is to map each letter to _any other letter_. This grows the number of keys from 26 to _26!_ (around 4 x 10^26, a number with 26 zeroes).
+You can make the cipher much more secure by drastically increasing the number of possible keys. One way to do this is to _randomly assign_ a letter to each letter. This grows the number of keys from 25 to _26!_ (around 4 x 10^26, a number with 26 zeroes).
+
+<SubstitutionControls />
 
 The sheer number of keys makes it impossible to try out each one, but patterns nevertheless still persist. For example, if we know that the letter E is the most common letter in English, we can assume that the most common encoding maps to the letter E.
 
