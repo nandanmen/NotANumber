@@ -1,4 +1,5 @@
-import { Slider } from "@base-ui/react/slider";
+import { Slider } from "~/components/article/slider";
+import { SliderPlayButton } from "~/components/article/slider-play-button";
 import { atom, useAtom, useAtomValue } from "jotai";
 import {
   AnimatePresence,
@@ -854,7 +855,10 @@ export function CaesarControls() {
 
   return (
     <div className="text-base">
-      <ShiftSlider
+      <Slider
+        variant="boxed"
+        label="Shift"
+        max={MAX_SHIFT}
         disabled={!active}
         value={shift}
         action={<CaesarPlayButton disabled={!active} />}
@@ -875,7 +879,9 @@ export function CaesarDecryptControls() {
 
   return (
     <div className="text-base">
-      <ShiftSlider
+      <Slider
+        variant="boxed"
+        label="Shift"
         disabled={!active}
         value={shift}
         min={-MAX_SHIFT}
@@ -897,7 +903,7 @@ const MAX_SHIFT = ALPHABET.length - 1;
 function CaesarPlayButton({ disabled }: { disabled: boolean }) {
   const [playIndex, setPlayIndex] = useAtom(playIndexAtom);
   return (
-    <PlayButton
+    <SliderPlayButton
       disabled={disabled}
       playing={playIndex !== null}
       onToggle={() => setPlayIndex(playIndex === null ? -1 : null)}
@@ -934,80 +940,6 @@ function PlayButton({
         )}
       </svg>
     </button>
-  );
-}
-
-function ShiftSlider({
-  value,
-  min = 0,
-  max = MAX_SHIFT,
-  disabled = false,
-  highlighted = false,
-  action,
-  onChange,
-}: {
-  /** A button beside the slider, such as play. */
-  action?: ReactNode;
-  /** Turns the value badge blue, e.g. once the right shift is found. */
-  highlighted?: boolean;
-  value: number;
-  /** Off until its section is the one the figure shows. */
-  disabled?: boolean;
-  min?: number;
-  max?: number;
-  onChange: (value: number) => void;
-}) {
-  const percent = `${((value - min) / (max - min)) * 100}%`;
-  // Hide an end label once the value badge would cover it.
-  const nearStart = value <= min + 2;
-  const nearEnd = value >= max - 2;
-
-  return (
-    <Slider.Root
-      value={value}
-      onValueChange={(next) => onChange(next as number)}
-      min={min}
-      max={max}
-      disabled={disabled}
-      step={1}
-      className="grid grid-cols-[1fr_auto] gap-x-2 gap-y-1.5 transition-opacity data-[disabled]:opacity-50"
-    >
-      <Slider.Label className="col-span-2 text-sm text-gray-11">Shift</Slider.Label>
-      <Slider.Control className="h-10 p-1 rounded-lg bg-gray-3 ring ring-border touch-none select-none cursor-pointer in-data-[disabled]:cursor-not-allowed">
-        {/* Inset by half the handle so the handle stays inside at either end. */}
-        <Slider.Track className="relative h-full mx-3.5">
-          <div
-            className="absolute inset-y-0 -left-3.5 rounded-md bg-surface ring ring-border shadow-sm"
-            style={{ width: `calc(${percent} + 1.75rem)` }}
-          />
-          <Slider.Thumb
-            aria-label="Shift"
-            className="h-full w-7 flex items-center justify-center rounded-md has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-blue-8"
-          >
-            <span className="w-0.5 h-4 rounded-full bg-gray-8" />
-          </Slider.Thumb>
-        </Slider.Track>
-      </Slider.Control>
-      {action}
-      <div className="col-start-1 relative h-7 mx-[1.125rem] text-sm tabular-nums">
-        <span
-          className={`absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 text-gray-10 transition-opacity ${nearStart ? "opacity-0" : ""}`}
-        >
-          {min}
-        </span>
-        <span
-          className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md ${highlighted ? "bg-blue-9 text-white" : "bg-gray-12 text-gray-1"}`}
-          style={{ left: percent }}
-        >
-          {value}
-        </span>
-        <span
-          className={`absolute right-0 top-1/2 translate-x-1/2 -translate-y-1/2 text-gray-10 transition-opacity ${nearEnd ? "opacity-0" : ""}`}
-        >
-          {max}
-        </span>
-      </div>
-    </Slider.Root>
   );
 }
 

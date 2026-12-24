@@ -22,10 +22,7 @@ export const TEXT_INSET = "lg:mx-14 lg:max-w-[60ch]";
  */
 export function Introduction({ children }: { children: ReactNode }) {
   return (
-    <div
-      data-full-width
-      className="col-span-full grid grid-cols-subgrid"
-    >
+    <div data-full-width className="col-span-full grid grid-cols-subgrid">
       <div className={cn("col-start-2 grid gap-y-6", TEXT_INSET)}>
         {children}
       </div>
@@ -38,11 +35,14 @@ export function Introduction({ children }: { children: ReactNode }) {
 }
 
 /** A hole margin, running the whole height of the Paper. */
-function HoleMargin({ className }: { className: string }) {
+export function HoleMargin({ className }: { className: string }) {
   return (
     <div
       aria-hidden="true"
-      className={cn("absolute inset-0 -z-10 max-lg:hidden bg-gray-1 border-border", className)}
+      className={cn(
+        "absolute inset-0 -z-10 max-lg:hidden bg-gray-1 border-border",
+        className,
+      )}
       style={{
         backgroundImage:
           "radial-gradient(circle, var(--color-page) 5px, var(--color-border) 5.5px, transparent 6px)",
@@ -54,6 +54,19 @@ function HoleMargin({ className }: { className: string }) {
 
 /** The spacing of the holes and the grid lines. */
 export const GRID_SIZE = 32;
+
+/** The line grid behind a sheet's figures. */
+export const GRID_STYLE = {
+  backgroundImage:
+    // A 1px line through the middle of each tile, across and down.
+    "linear-gradient(to right, transparent 16px, var(--color-border) 16px 17px, transparent 17px), linear-gradient(to bottom, transparent 16px, var(--color-border) 16px 17px, transparent 17px)",
+  // 32px apart both ways, the holes' spacing. Centred across, so a
+  // line runs down the middle of the figures (which are centred in
+  // the column) at any width; from the top down, so the lines across
+  // run through the holes.
+  backgroundSize: "32px 32px",
+  backgroundPosition: "50% 0",
+};
 
 /**
  * A sheet of paper under a Scroller: a hole margin on either side of its
@@ -103,17 +116,7 @@ export function Paper({ children }: { children: ReactNode }) {
         aria-hidden="true"
         data-paper-grid
         className="absolute inset-0 -z-10 col-[4/5] max-lg:hidden"
-        style={{
-          backgroundImage:
-            // A 1px line through the middle of each tile, across and down.
-            "linear-gradient(to right, transparent 16px, var(--color-border) 16px 17px, transparent 17px), linear-gradient(to bottom, transparent 16px, var(--color-border) 16px 17px, transparent 17px)",
-          // 32px apart both ways, the holes' spacing. Centred across, so a
-          // line runs down the middle of the figures (which are centred in
-          // the column) at any width; from the top down, so the lines across
-          // run through the holes.
-          backgroundSize: "32px 32px",
-          backgroundPosition: "50% 0",
-        }}
+        style={GRID_STYLE}
       />
       <ScrollerLayoutContext value="inset">{children}</ScrollerLayoutContext>
     </div>

@@ -108,12 +108,12 @@ const components = {
   pre: (props: ComponentPropsWithoutRef<"pre">) => (
     // The wrapper draws the crop marks, since the block itself scrolls and
     // would clip them.
-    <div className="crop-marks">
+    <div className="crop-marks [--crop-mark-color:var(--color-gray-12)]">
       <CodeBlock
         {...props}
-        // ! because the shared block's own border and background come
-        // later in the stylesheet.
-        className="border-0! bg-white!"
+        // ! because the shared block's own border, background and size
+        // come later in the stylesheet.
+        className="border-0! bg-white! text-[15px]!"
       />
     </div>
   ),
@@ -130,7 +130,7 @@ export default function Encryption() {
           their padding, and two hole margins). */}
       <article
         id="encryption-article"
-        className="-mx-5 lg:mx-0 lg:w-[calc(100%+2.5rem)] lg:max-w-[calc(135ch+var(--spacing)*32+64px)] lg:justify-self-center mt-6 text-base leading-relaxed grid grid-cols-[minmax(1.25rem,1fr)_minmax(0,60ch)_minmax(1.25rem,1fr)] lg:grid-cols-[32px_minmax(0,1fr)_32px_minmax(0,1fr)] gap-y-6 [&>*:not([data-full-width])]:col-start-2 lg:[&>*:not([data-full-width])]:mx-14 lg:[&>*:not([data-full-width])]:max-w-[60ch] [&>*[data-full-width]]:col-span-full [&_:not(pre)>code]:bg-white [&_:not(pre)>code]:ring-0 [&_:not(pre)>code]:rounded-none [&_:not(pre)>code]:crop-marks [&_:not(pre)>code]:[--crop-mark-overhang:2px] [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:text-[0.875em] [&_:not(pre)>code]:whitespace-nowrap"
+        className="-mx-5 lg:mx-0 lg:w-[calc(100%+2.5rem)] lg:max-w-[calc(135ch+var(--spacing)*32+64px)] lg:justify-self-center mt-6 text-base leading-relaxed grid grid-cols-[minmax(1.25rem,1fr)_minmax(0,60ch)_minmax(1.25rem,1fr)] lg:grid-cols-[32px_minmax(0,1fr)_32px_minmax(0,1fr)] gap-y-6 [&>*:not([data-full-width])]:col-start-2 lg:[&>*:not([data-full-width])]:mx-14 lg:[&>*:not([data-full-width])]:max-w-[60ch] [&>*[data-full-width]]:col-span-full [&_:not(pre)>code]:bg-white [&_:not(pre)>code]:ring-0 [&_:not(pre)>code]:rounded-none [&_:not(pre)>code]:crop-marks [&_:not(pre)>code]:[--crop-mark-overhang:2px] [&_:not(pre)>code]:[--crop-mark-color:var(--color-gray-12)] [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:text-[15px] [&_:not(pre)>code]:whitespace-nowrap"
       >
         <header className="pb-4">
           <h1 className="text-[56px] font-serif max-lg:leading-[1.05]">
