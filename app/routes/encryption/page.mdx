@@ -5,6 +5,7 @@ import {
   CaesarDecryptControls,
   CaesarDevToolbar,
   SubstitutionControls,
+  OneTimePadControls,
   StrongerCiphers,
 } from "./components/caesar-cipher";
 import { EncryptedText } from "./components/encrypted-text";
@@ -55,11 +56,30 @@ While the Caesar cipher certainly works, it doesn't do a very good job of keepin
 
 ### Expanding the keys
 
-You can make the cipher much more secure by drastically increasing the number of possible keys. One way to do this is to _randomly assign_ a letter to each letter. This grows the number of keys from 25 to _26!_ (around 4 x 10^26, a number with 26 zeroes).
+We can make the cipher much more secure by _randomly assigning_ a letter to each letter. This drastically increases the number of keys from 25 to _26!_ (around 4 x 10^26, a number with 26 zeroes). The sheer number of keys means it's practically impossible to try out each possible combination.
 
 <SubstitutionControls />
 
-The sheer number of keys makes it impossible to try out each one, but patterns nevertheless still persist. For example, if we know that the letter E is the most common letter in English, we can assume that the most common encoding maps to the letter E.
+The caveat here is the key became larger; instead of a single number, we have to provide the entire mapping of each letter in the alphabet.
+
+This doesn't mean the cipher is unbreakable. It has one major flaw: **patterns are preserved**. For example, if the attacker knows that the message is in English, they can use statistics about the language to guess what the message is:
+
+- E makes up about ~12-13% of letters, followed by T, A, I, O and N;
+- `LL` suggests text with a repeating letter;
+- Words that match the pattern `ABCADC` isn't common;
+
+And so on.
+
+---
+
+What if, instead of mapping a letter to another letter in the alphabet, we map each letter in the _message_ to a random letter? This removes the pattern altogether: with random assignment, the same letter can be mapped to two different letters.
+
+<OneTimePadControls />
+
+This approach is called the **one-time pad** and is [mathematically proven to be unbreakable](https://en.wikipedia.org/wiki/One-time_pad#:~:text=The%20resulting%20ciphertext%20is%20impossible%20to%20decrypt%20or%20break%20if%20the%20following%20four%20conditions%20are%20met%3A). Great! Except, it's not exactly practical:
+
+- **The key is now as large as the message itself**. Writing a longer message means creating a longer key.
+- **The key can't be reused**. If the key is reused, an attacker can derive patterns by comparing multiple messages.
 
 ---
 
@@ -83,19 +103,6 @@ The text is typically much longer than the key itself, in which case the key is 
 
 **The repeating pattern of the key is the primary flaw in the Vigenère cipher**. We didn't eliminate patterns altogether; we've merely replaced the data's pattern with another. Once the length of the pattern is found, we can decode the message by breaking the Caesar cipher.
 
----
-
-### An unbreakable cipher
-
-If, on the other hand, the key happens to be as long or longer than the text, then each character is shifted by a random number. There's no pattern for an attacker to work with.
-
-This approach is called the **one-time pad** and is [mathematically proven to be unbreakable](https://en.wikipedia.org/wiki/One-time_pad#:~:text=The%20resulting%20ciphertext%20is%20impossible%20to%20decrypt%20or%20break%20if%20the%20following%20four%20conditions%20are%20met%3A) as long as:
-
-1. The key is truly random;
-2. The key is never reused.
-
-Both of these conditions are rather difficult to meet in practice. If the key can never be reused, then we not only do we have to generate a new key every time we send a message, we have to also _securely send_ that key to our receiver before every message.
-
 </Scroller>
 
-## Creating keys
+## Generating Keys

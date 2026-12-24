@@ -6,6 +6,7 @@ import {
   animate,
   motion,
   motionValue,
+  useInView,
   useMotionValue,
   useSpring,
   useTransform,
@@ -1808,7 +1809,232 @@ export function VigenereCipher() {
   );
 }
 
-/** The figure for the stronger ciphers: a substitution, then Vigenère. */
+// The letter on the one-time pad's sheet, a paragraph per line.
+const PAD_LETTER = [
+  "DEAR ALICE,",
+  "IF YOU ARE READING THIS THEN THE KEY ARRIVED SAFELY. MEET ME BY THE OLD LIGHTHOUSE ON THE FIRST FRIDAY OF NEXT MONTH, JUST AFTER THE SUN GOES DOWN.",
+  "BRING THE SECOND NOTEBOOK AND TELL NOBODY WHERE YOU ARE GOING. IF ANYONE FOLLOWS YOU, WALK STRAIGHT PAST ME AND BUY A NEWSPAPER INSTEAD.",
+  "BURN THIS PAGE AND THE KEY AS SOON AS YOU HAVE READ THEM. NEITHER ONE CAN EVER BE USED AGAIN.",
+  "YOURS, BOB",
+];
+
+// One shift per letter, more than the letter needs, so none is used twice.
+// Seeded to start with, so the server and the browser agree.
+const PAD_LENGTH = 512;
+function seededPad(seed: number) {
+  let state = seed;
+  return Array.from({ length: PAD_LENGTH }, () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return (state >>> 16) % ALPHABET.length;
+  });
+}
+const padAtom = atom(seededPad(7));
+
+// The message sheet, then the pad: when the pad moves over it, and how the
+// letters then change, line by line and left to right. In seconds.
+const PAD_WAIT = 1;
+const PAD_SLIDE = 0.7;
+const PAD_LINE_STAGGER = 0.08;
+const PAD_COLUMN_STAGGER = 0.012;
+const PAD_TICK = 0.35;
+
+// A page 12 cells of the paper's grid wide and 17 tall, within a hair of A4's
+// shape, and the grid of characters typed on it.
+const PAGE = { width: 12 * GRID_SIZE, height: 17 * GRID_SIZE };
+const CHAR = { width: 13, height: 28, columns: 26 };
+const PAGE_MARGIN = (PAGE.width - CHAR.columns * CHAR.width) / 2;
+
+/** Every character of the letter at its place on the page. */
+function typeset(paragraphs: string[]) {
+  const cells: { char: string; column: number; line: number; place: number | null }[] = [];
+  let line = 0;
+  // Each letter's place among the letters, which is its place in the key.
+  let count = 0;
+  for (const paragraph of paragraphs) {
+    let column = 0;
+    for (const word of paragraph.split(" ")) {
+      if (column > 0 && column + 1 + word.length > CHAR.columns) {
+        column = 0;
+        line++;
+      } else if (column > 0) column++;
+      for (const char of word) {
+        cells.push({ char, column, line, place: ALPHABET.includes(char) ? count++ : null });
+        column++;
+      }
+    }
+    line++;
+  }
+  return cells;
+}
+
+const PAD_CELLS = typeset(PAD_LETTER);
+// Where the first line's letters sit, centring the text down the page.
+const PAGE_TOP = (PAGE.height - (PAD_CELLS[PAD_CELLS.length - 1].line + 1) * CHAR.height) / 2 + 12;
+
+const cellX = (column: number) => PAGE_MARGIN + column * CHAR.width + CHAR.width / 2;
+const cellY = (line: number) => PAGE_TOP + line * CHAR.height;
+
+/** `plain`, counting through the alphabet to and from `shift` letters on. */
+function TickingLetter({ plain, shift, delay }: { plain: string; shift: number; delay: number }) {
+  const [offset, setOffset] = useState(0);
+  const current = useRef(0);
+  useEffect(() => {
+    const animation = animate(current.current, shift, {
+      duration: PAD_TICK,
+      delay,
+      ease: "easeOut",
+      onUpdate: (value) => {
+        current.current = value;
+        setOffset(Math.round(value));
+      },
+    });
+    return () => animation.stop();
+  }, [shift, delay]);
+  return encrypt(plain, offset);
+}
+
+/**
+ * How far to move `element` so its top left corner lands where two of the
+ * paper's grid lines cross, while the sticky figure it tops rests at the top of
+ * its sheet. Nothing below lg, where there's no grid.
+ */
+function useSnapToGrid(ref: React.RefObject<HTMLElement | null>) {
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  useEffect(() => {
+    const element = ref.current;
+    const grid = element?.closest("[data-paper]")?.querySelector<HTMLElement>("[data-paper-grid]");
+    let sticky = element?.parentElement ?? null;
+    while (sticky && getComputedStyle(sticky).position !== "sticky") sticky = sticky.parentElement;
+    const figure = sticky?.parentElement;
+    if (!element || !grid || !sticky || !figure) return;
+
+    // The shortest way from `at` to a line, lines being at `line` and every
+    // GRID_SIZE from it.
+    const toLine = (at: number, line: number) => mod(line - at + GRID_SIZE / 2, GRID_SIZE) - GRID_SIZE / 2;
+    const measure = () => {
+      if (grid.offsetParent === null) {
+        setOffset({ x: 0, y: 0 });
+        return;
+      }
+      const current = new DOMMatrix(getComputedStyle(element).transform);
+      const box = element.getBoundingClientRect();
+      const gridBox = grid.getBoundingClientRect();
+      const restingTop =
+        figure.getBoundingClientRect().top +
+        Number.parseFloat(getComputedStyle(figure).paddingTop) +
+        (box.top - current.m42 - sticky.getBoundingClientRect().top) -
+        gridBox.top;
+      setOffset({
+        // A line runs down the grid's middle, and across it half a cell down.
+        x: toLine(box.left - current.m41, gridBox.left + gridBox.width / 2),
+        y: toLine(restingTop, GRID_SIZE / 2),
+      });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [ref]);
+  return offset;
+}
+
+/**
+ * The one-time pad: a letter on a sheet of paper, and below it a see-through
+ * sheet with a random shift for each letter, in the letter's place. Coming into
+ * view, the second is laid over the first, and each letter moves on by its
+ * shift. Hovering a letter picks out each place it appears.
+ */
+export function OneTimePad() {
+  const pad = useAtomValue(padAtom);
+  const [active, setActive] = useState<string | null>(null);
+  const figure = useRef<HTMLDivElement>(null);
+  const covered = useInView(figure, { amount: 0.6 });
+  const offset = useSnapToGrid(figure);
+  const delayOf = (column: number, line: number) =>
+    covered ? PAD_WAIT + PAD_SLIDE + line * PAD_LINE_STAGGER + column * PAD_COLUMN_STAGGER : 0;
+  const page = `0 0 ${PAGE.width} ${PAGE.height}`;
+
+  return (
+    // A pixel more than the page's cells each way, so its edges lie over the
+    // grid lines at both ends. On small screens the pad is clipped to the page,
+    // to stay off the text below.
+    <div
+      ref={figure}
+      className="relative w-[385px] max-w-[calc(100%-2rem)] aspect-[385/545] mx-auto font-mono select-none max-lg:overflow-hidden"
+      style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
+    >
+      <svg viewBox={page} className="block w-full h-full bg-surface border border-gray-12" role="img" aria-label={PAD_LETTER.join(" ")}>
+        {PAD_CELLS.map(({ char, column, line, place }) => {
+          const picked = place !== null && active === char;
+          return (
+            <g key={`${line}-${column}`} onMouseEnter={() => setActive(place === null ? null : char)} onMouseLeave={() => setActive(null)}>
+              <rect
+                x={cellX(column) - CHAR.width / 2}
+                y={cellY(line) - 10}
+                width={CHAR.width}
+                height={20}
+                className={picked ? "fill-gray-12" : "fill-transparent"}
+              />
+              <text x={cellX(column)} y={cellY(line)} textAnchor="middle" dominantBaseline="central" fontSize={16} className={picked ? "fill-gray-1" : "fill-gray-12"}>
+                {place === null ? char : <TickingLetter plain={char} shift={covered ? pad[place] : 0} delay={delayOf(column, line)} />}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      <svg
+        viewBox={page}
+        aria-hidden="true"
+        className="absolute inset-0 w-full h-full bg-blue-9/10 border border-blue-9 fill-blue-11 pointer-events-none"
+        style={{
+          // Waiting a cell below, less the pixel the two pages' edges share.
+          transform: covered ? "translateY(0)" : `translateY(calc(100% + ${GRID_SIZE - 1}px))`,
+          transition: `transform ${PAD_SLIDE}s cubic-bezier(0.32, 0.72, 0, 1) ${covered ? PAD_WAIT : 0}s`,
+        }}
+      >
+        {PAD_CELLS.map(({ column, line, place }) =>
+          place === null ? null : (
+            <text
+              key={`${line}-${column}`}
+              x={cellX(column)}
+              y={cellY(line)}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize={8}
+              // Steps down out of the letter's way as the letter changes.
+              style={{ transform: `translateY(${covered ? 13 : 0}px)`, transition: `transform ${PAD_TICK}s ease-out ${delayOf(column, line)}s` }}
+            >
+              {pad[place]}
+            </text>
+          ),
+        )}
+      </svg>
+    </div>
+  );
+}
+
+/** The one-time pad's button, set in the text beside it. */
+export function OneTimePadControls() {
+  const setPad = useSetAtom(padAtom);
+  const active = useIsSectionActive();
+  return (
+    <CropButton
+      className="justify-self-start"
+      disabled={!active}
+      onClick={() => setPad(seededPad(Math.floor(Math.random() * 2 ** 32)))}
+    >
+      New key
+    </CropButton>
+  );
+}
+
+// On small screens, the figure shows up right below its button.
+OneTimePadControls.figurePlacement = "after" satisfies FigurePlacement;
+
+/** The figure for the stronger ciphers: a substitution, a one-time pad, then Vigenère. */
 export function StrongerCiphers() {
-  return useScroller().activeSection >= 1 ? <VigenereCipher /> : <SubstitutionCipher />;
+  const { activeSection } = useScroller();
+  if (activeSection === 0) return <SubstitutionCipher />;
+  return activeSection === 1 ? <OneTimePad /> : <VigenereCipher />;
 }
