@@ -2,7 +2,6 @@ import { Slider } from "~/components/article/slider";
 import { SliderPlayButton } from "~/components/article/slider-play-button";
 import { atom, useAtom, useAtomValue } from "jotai";
 import {
-  AnimatePresence,
   type MotionValue,
   animate,
   motion,
@@ -11,7 +10,17 @@ import {
   useSpring,
   useTransform,
 } from "motion/react";
-import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useId, useRef, useState } from "react";
+import {
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+  memo,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useIsSectionActive, useScroller } from "~/components/article/scroller";
 import { playLockTicks } from "./lock-tick";
 import { GRID_SIZE } from "./paper";
@@ -116,7 +125,9 @@ type RingProps = {
   keep?: string;
 };
 
-function Ring({
+// Memoized because a ring turns through its `angle` motion value, not by
+// rendering: dragging the shift slider needn't render every symbol per step.
+const Ring = memo(function Ring({
   symbols,
   radius,
   angle,
@@ -156,7 +167,7 @@ function Ring({
       })}
     </g>
   );
-}
+});
 
 function Symbol({
   char,
@@ -731,6 +742,64 @@ export function CaesarCipher() {
   );
 }
 
+const LETTER_SLIDE_MS = 200;
+
+/**
+ * A letter that, when it changes, slides out to the left as the new one slides
+ * in from the right. If it changes again before the slide is over, as when
+ * dragging the slider quickly, it swaps straight to the new letter instead.
+ * There are only ever two elements, so slides never pile up.
+ */
+function SlidingLetter({ letter }: { letter: string | null }) {
+  const incoming = useRef<HTMLSpanElement>(null);
+  const outgoing = useRef<HTMLSpanElement>(null);
+  const shown = useRef(letter);
+  const changedAt = useRef(Number.NEGATIVE_INFINITY);
+  const slides = useRef<Animation[]>([]);
+
+  useLayoutEffect(() => {
+    const previous = shown.current;
+    if (previous === letter || !incoming.current || !outgoing.current) return;
+    const now = performance.now();
+    const rapid = now - changedAt.current < LETTER_SLIDE_MS;
+    shown.current = letter;
+    changedAt.current = now;
+
+    for (const slide of slides.current) slide.cancel();
+    slides.current = [];
+    if (rapid) return;
+
+    const timing = { duration: LETTER_SLIDE_MS, easing: "ease-out" };
+    outgoing.current.textContent = previous;
+    slides.current = [
+      outgoing.current.animate(
+        [
+          { transform: "translateX(0)", opacity: 1 },
+          { transform: "translateX(-100%)", opacity: 0 },
+        ],
+        timing,
+      ),
+      incoming.current.animate(
+        [
+          { transform: "translateX(100%)", opacity: 0 },
+          { transform: "translateX(0)", opacity: 1 },
+        ],
+        timing,
+      ),
+    ];
+  }, [letter]);
+
+  return (
+    <>
+      {/* The old letter, filled in above and only visible while it slides. */}
+      <span ref={outgoing} aria-hidden="true" className="absolute inset-0 grid place-items-center opacity-0" />
+      <span ref={incoming} className="absolute inset-0 grid place-items-center">
+        {letter}
+      </span>
+    </>
+  );
+}
+
 /**
  * The message, one column per character: the character above, what it becomes
  * below. Hovering or focusing a column picks that pair out on the wheel.
@@ -823,22 +892,7 @@ function PairRow({
                             : "bg-surface inset-ring inset-ring-gray-12"
                   }`}
                 >
-                  {/* A new shift slides the old letter out to the left and
-                      the new one in from the right. */}
-                  <AnimatePresence initial={false}>
-                    {encoded && (
-                      <motion.span
-                        key={cipherText[index]}
-                        className="absolute inset-0 grid place-items-center"
-                        initial={{ x: "100%", opacity: 0 }}
-                        animate={{ x: 0, opacity: 1 }}
-                        exit={{ x: "-100%", opacity: 0 }}
-                        transition={{ duration: 0.2, ease: "easeOut" }}
-                      >
-                        {cipherText[index]}
-                      </motion.span>
-                    )}
-                  </AnimatePresence>
+                  <SlidingLetter letter={encoded ? cipherText[index] : null} />
                 </span>
               </span>
             );
