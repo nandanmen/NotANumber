@@ -1,5 +1,5 @@
 import "~/app.css";
-import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import type { ComponentProps, ComponentPropsWithoutRef, ReactNode } from "react";
 import { type Metadata, toMeta } from "~/lib/meta";
 import { Button } from "~/components/article/button";
 import { Icon } from "~/components/article/icon";
