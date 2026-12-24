@@ -64,7 +64,7 @@ export function Paper({ children, className }: { children: ReactNode; className?
           backgroundPosition: "50% 0",
         }}
       />
-      <div className="px-5 py-12 sm:px-8">{children}</div>
+      <div className="px-5 py-12 sm:px-4 xl:px-8">{children}</div>
     </div>
   );
 }

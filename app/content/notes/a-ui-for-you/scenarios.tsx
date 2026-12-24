@@ -3,27 +3,88 @@ import { cn } from "~/lib/cn";
 import { Paper } from "~/routes/n/paper";
 
 /*
-  A small mock UI for each scenario in the post, showing the proactive version:
-  what the app knows, and the likely next actions as buttons. They're pictures
-  of interfaces, so everything inside is inert and described by its label.
+  A pair of small mock UIs for each scenario in the post. On the left, the chat
+  version: the user has to work out what to ask. On the right, the proactive
+  one: what the app knows, and the likely next actions as buttons. They're
+  pictures of interfaces, so everything inside is inert and described by its
+  label.
 */
 
-function Mock({ label, children }: { label: string; children: ReactNode }) {
+function Mock({
+  label,
+  chat,
+  children,
+}: {
+  label: string;
+  chat: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    // Pulled out over the list's indent, and to the screen's edges on phones.
+    // Pulled out over the list's indent: to the screen's edges on phones, and
+    // past the text on both sides where there's room.
     <figure
       aria-label={label}
-      className="mt-6 mb-8 -ml-6 max-sm:-ml-11 max-sm:-mr-5"
+      className="mt-6 mb-8 -ml-6 max-sm:-ml-11 max-sm:-mr-5 xl:-mr-32 xl:-ml-38"
     >
       <Paper>
         <div
           inert
-          className="mx-auto max-w-md select-none overflow-hidden rounded-lg bg-white text-sm leading-normal shadow-md ring-1 ring-black/10"
+          className="grid select-none gap-x-4 gap-y-8 text-sm leading-normal max-md:mx-auto max-md:max-w-md md:grid-cols-2 xl:gap-x-8"
         >
-          {children}
+          <Column title="Chat">{chat}</Column>
+          <Column title="Proactive">{children}</Column>
         </div>
       </Paper>
     </figure>
+  );
+}
+
+/** A titled card. The cards in a figure share a height, so their footers line up. */
+function Column({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col">
+      <p className="mb-2 font-medium text-gray-11">{title}</p>
+      <div className="flex grow flex-col overflow-hidden rounded-lg bg-white shadow-md ring-1 ring-black/10">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** A chat window. Without a question, it's still waiting for one. */
+function Chat({ question, answer }: { question?: string; answer?: string }) {
+  return (
+    <>
+      <div className="flex grow flex-col gap-y-3 px-4 py-4">
+        {question ? (
+          <>
+            <p className="ml-8 w-fit self-end rounded-2xl rounded-br-sm bg-gray-4 px-3 py-2">
+              {question}
+            </p>
+            <p className="mr-4">{answer}</p>
+          </>
+        ) : (
+          <p className="m-auto py-8 text-base font-medium">What can I help with?</p>
+        )}
+      </div>
+      <div className="px-4 pb-4">
+        <div className="flex items-center justify-between rounded-full py-1.5 pr-1.5 pl-4 ring-1 ring-black/15">
+          <span className="text-gray-10">Ask anything</span>
+          <span className="grid size-6 place-items-center rounded-full bg-gray-5 text-gray-10">
+            <svg viewBox="0 0 12 12" className="size-3" aria-hidden="true">
+              <path
+                d="M6 10.5v-9M2 5.5l4-4 4 4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -39,7 +100,7 @@ function Header({ title, children }: { title: ReactNode; children?: ReactNode })
 /** The suggested actions, always at the bottom of the card. */
 function Actions({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-wrap gap-2 border-t border-black/10 bg-gray-2 px-4 py-3">
+    <div className="mt-auto flex flex-wrap gap-2 border-t border-black/10 bg-gray-2 px-4 py-3">
       {children}
     </div>
   );
@@ -75,7 +136,15 @@ function Status({ tone, children }: { tone: "red" | "yellow"; children: ReactNod
 
 export function FailedDeploy() {
   return (
-    <Mock label="A failed deploy whose log ends in a missing STRIPE_KEY, with a button to set the secret.">
+    <Mock
+      label="Two versions of a failed deploy. Chat: the user asks why the build failed and is told how to add the missing secret. Proactive: the deploy log ends in the missing STRIPE_KEY, with a button to set it."
+      chat={
+        <Chat
+          question="Why did my build fail?"
+          answer="Your build failed because STRIPE_KEY isn’t defined. To fix it, go to Settings, then Secrets, add the key and redeploy."
+        />
+      }
+    >
       <Header title="Deploy #218">
         <Status tone="red">Failed</Status>
       </Header>
@@ -105,7 +174,15 @@ const chartY = (ms: number) => CHART.height - (ms / 2200) * CHART.height;
 
 export function LatencySpike() {
   return (
-    <Mock label="An API latency chart that spikes right after v124 was deployed, with buttons to roll back to v123 or open a PR that fixes the leaky connections.">
+    <Mock
+      label="Two versions of a latency spike. Chat: the user asks why latency is spiking and gets an explanation. Proactive: a chart spikes right after v124 was deployed, with buttons to roll back to v123 or open a PR that fixes the leaky connections."
+      chat={
+        <Chat
+          question="Why is my latency spiking?"
+          answer="Latency started climbing after v124 was deployed. That version opens database connections without closing them, so requests are waiting for a free one. You could roll back, or close each connection once its query finishes."
+        />
+      }
+    >
       <Header title="API latency">
         <Status tone="red">Spiking</Status>
       </Header>
@@ -171,7 +248,15 @@ export function LatencySpike() {
 
 export function HighBill() {
   return (
-    <Mock label="An email saying this month's bill is $120, 200% over the $40 average, mostly from unused previews, with a button to turn off 20 of them.">
+    <Mock
+      label="Two versions of a high bill. Chat: the user asks why the bill went up and is told about unused previews. Proactive: an email says this month's bill is $120, 200% over the $40 average, with a button to turn off the 20 unused previews behind it."
+      chat={
+        <Chat
+          question="Why did my bill go up?"
+          answer="Your bill is $80 higher than usual because 20 previews were left running. You can turn off the ones you don’t need from the Previews page."
+        />
+      }
+    >
       <div className="flex items-center gap-3 border-b border-black/10 px-4 py-3">
         <span className="grid size-8 shrink-0 place-items-center rounded-full bg-blue-9 font-medium text-white">
           B
@@ -200,7 +285,7 @@ function Resource({ name, detail, isNew }: { name: string; detail: string; isNew
   return (
     <div
       className={cn(
-        "min-w-0 rounded-md px-3 py-2",
+        "min-w-0 rounded-md px-2.5 py-2",
         isNew ? "border border-dashed border-blue-8 bg-blue-2" : "border border-black/15",
       )}
     >
@@ -212,14 +297,22 @@ function Resource({ name, detail, isNew }: { name: string; detail: string; isNew
 
 export function NewDatabase() {
   return (
-    <Mock label="An application's page showing a database created a minute ago that isn't connected to it yet, with a button to connect it.">
+    <Mock
+      label="Two versions of an application's page after creating a database. Chat: the user asks how to connect it and gets instructions. Proactive: the page shows the new database isn't connected yet, with a button to connect it."
+      chat={
+        <Chat
+          question="How do I connect my new database to my app?"
+          answer="Copy the connection string from your database’s page, add it to your app as DATABASE_URL, then redeploy."
+        />
+      }
+    >
       <Header title="storefront">
-        <Status tone="yellow">Database not connected</Status>
+        <Status tone="yellow">Not connected</Status>
       </Header>
-      <div className="grid grid-cols-[minmax(0,1fr)_2.5rem_minmax(0,1fr)] items-center px-4 py-6">
+      <div className="grid grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)] items-center px-4 py-6">
         <Resource name="storefront" detail="Application" />
         <div className="border-t border-dashed border-gray-8" />
-        <Resource name="orders-db" detail="Created 1m ago" isNew />
+        <Resource name="orders-db" detail="Just created" isNew />
       </div>
       <Actions>
         <Action primary>Connect database</Action>
@@ -230,7 +323,10 @@ export function NewDatabase() {
 
 export function RiskyMigration() {
   return (
-    <Mock label="A migration that drops the carts table, warning that the API still reads from it, with buttons to open a PR that stops the reads or to deploy anyway.">
+    <Mock
+      label="Two versions of a risky migration. Chat: an empty chat, since the user doesn’t know there’s anything to ask. Proactive: a warning that the API still reads from the carts table being dropped, with buttons to open a PR that stops the reads or to deploy anyway."
+      chat={<Chat />}
+    >
       <Header title="Deploy migration">
         <Status tone="yellow">Still in use</Status>
       </Header>
