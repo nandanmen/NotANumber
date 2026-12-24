@@ -27,9 +27,14 @@ function Mock({
       className="mt-6 mb-8 -ml-6 max-sm:-ml-11 max-sm:-mr-5 xl:-mr-32 xl:-ml-38"
     >
       <Paper>
+        {/* Runs the whole height of the paper, like the hole margins' edges. */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-y-0 left-1/2 -z-10 border-l border-border max-md:hidden"
+        />
         <div
           inert
-          className="grid select-none gap-x-4 gap-y-8 text-sm leading-normal max-md:mx-auto max-md:max-w-md md:grid-cols-2 xl:gap-x-8"
+          className="grid select-none gap-8 text-sm leading-normal max-md:mx-auto max-md:max-w-md md:grid-cols-2 xl:gap-x-16"
         >
           <Column title="Chat">{chat}</Column>
           <Column title="Proactive">{children}</Column>
@@ -152,7 +157,7 @@ export function FailedDeploy() {
         <p>Installed dependencies</p>
         <p>Built in 8.2s</p>
         <p className="-mx-2 rounded bg-red-3 px-2 py-1 text-red-11">
-          Error: STRIPE_KEY is not defined
+          STRIPE_KEY is not defined
         </p>
       </div>
       <Actions>
@@ -269,7 +274,7 @@ export function HighBill() {
       <dl className="grid grid-cols-[1fr_auto] gap-y-2 px-4 py-4 tabular-nums">
         <dt className="text-gray-11">Your usual month</dt>
         <dd className="text-right">$40</dd>
-        <dt>20 previews nobody has opened</dt>
+        <dt>20 unused previews</dt>
         <dd className="text-right text-red-11">+$80</dd>
         <dt className="border-t border-black/10 pt-2 font-medium">This month</dt>
         <dd className="border-t border-black/10 pt-2 text-right font-medium">$120</dd>
