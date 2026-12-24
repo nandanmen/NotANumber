@@ -22,7 +22,7 @@ export const noteComponents = {
     <strong className="font-medium">{children}</strong>
   ),
   // The site-wide hr spans the article grid's three columns, which notes don't have.
-  hr: () => <hr className="my-4 border-gray-7" />,
+  hr: () => <hr className="my-4 border-dashed border-black/10 lg:my-10" />,
   pre: CodeBlock,
   Button,
   Toolbar,
