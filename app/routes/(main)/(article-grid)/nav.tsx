@@ -5,15 +5,8 @@ import { Subscribe } from "../(content)/subscribe";
 
 export function Navbar({
   showNotesLabel = false,
-  fullHeightWhenWide = false,
 }: {
   showNotesLabel?: boolean;
-  /**
-   * On screens wide enough for the nav to sit beside the page's widest
-   * content (1840px: a full-width scroller is at most 1548px), keep the space
-   * above the bar when it sticks, so the logo doesn't ride up to the edge.
-   */
-  fullHeightWhenWide?: boolean;
 }) {
   const [hasScrolled, setHasScrolled] = useState(false);
   const [coversTitle, setCoversTitle] = useState(false);
@@ -45,13 +38,14 @@ export function Navbar({
   return (
     // The bar is 56px tall, with extra space above it at the top of the page.
     // Sticking with a negative top scrolls that space away, so the stuck bar
-    // is the 56px part alone.
+    // is the 56px part alone. Screens 1400px wide or more, where the bar has no
+    // background or border, have less space above it and keep it when stuck.
     <header
       className={cn(
         "sticky -top-2 md:-top-6 w-full z-10",
         // Important: Tailwind sorts arbitrary min-[…] breakpoints before md:,
         // so md:-top-6 would win otherwise.
-        fullHeightWhenWide && "min-[1840px]:top-0!",
+        "min-[1400px]:top-0!",
       )}
     >
       {/* Bleeds out to the page edges. On desktop it stays transparent until
@@ -61,8 +55,9 @@ export function Navbar({
         className={cn(
           "flex items-center gap-2 h-16 md:h-20 pt-2 md:pt-6 -mx-5 px-5 md:px-7 lg:px-8 bg-gray3 border-b border-transparent",
           !hasScrolled && "md:bg-transparent",
-          // Screens 1400px wide or more never get the background.
-          "min-[1400px]:bg-transparent",
+          // Screens 1400px wide or more never get the background, and have
+          // half the space above (! to beat md:, as on the header).
+          "min-[1400px]:bg-transparent min-[1400px]:h-17! min-[1400px]:pt-3!",
           // The border shows once the bar starts to cut off the page's title,
           // and never on screens 1400px wide or more.
           coversTitle && "border-border-soft min-[1400px]:border-transparent",
