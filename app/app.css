@@ -240,10 +240,10 @@
       linear-gradient(var(--crop-mark-color), var(--crop-mark-color)),
       linear-gradient(var(--crop-mark-color), var(--crop-mark-color));
     background-size:
-      100% 1px,
-      100% 1px,
-      1px 100%,
-      1px 100%;
+      100% var(--crop-mark-width, 1px),
+      100% var(--crop-mark-width, 1px),
+      var(--crop-mark-width, 1px) 100%,
+      var(--crop-mark-width, 1px) 100%;
     background-position:
       0 var(--crop-mark-overhang),
       0 calc(100% - var(--crop-mark-overhang)),

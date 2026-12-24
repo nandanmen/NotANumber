@@ -9,7 +9,10 @@ const svgPaths = "routes/svg-paths";
 const devRoutes =
   process.env.NODE_ENV === "production"
     ? []
-    : prefix("__dev", [route("components", "routes/__dev/components/route.tsx")]);
+    : prefix("__dev", [
+        route("components", "routes/__dev/components/route.tsx"),
+        route("animator/:animation", "routes/__dev/animator/route.tsx"),
+      ]);
 
 export default [
   ...devRoutes,

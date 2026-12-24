@@ -11,8 +11,10 @@ import {
   useTransform,
 } from "motion/react";
 import {
+  type CSSProperties,
   type Dispatch,
   type ReactNode,
+  type Ref,
   type SetStateAction,
   memo,
   useEffect,
@@ -29,6 +31,17 @@ import {
 } from "~/components/article/scroller";
 import { playLockTicks } from "./lock-tick";
 import { GRID_SIZE } from "./paper";
+import {
+  CAESAR_STEP_MS,
+  DRAW_DURATION,
+  DRAW_SPRING,
+  FILL_STAGGER,
+  LETTER_SLIDE_MS,
+  PULSE,
+  PULSE_RADIUS,
+  SPRING,
+  introSeconds,
+} from "./timing";
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const LETTER_STEP = 360 / ALPHABET.length;
@@ -43,30 +56,10 @@ const decryptShiftAtom = atom(0);
 // null when not playing.
 const playIndexAtom = atom<number | null>(null);
 const PLAY_STEP_MS = 700;
-// The Caesar wheel's steps are quicker.
-const CAESAR_STEP_MS = 500;
 // Set by the dev toolbar to stay on a step rather than play on from it.
 const playHeldAtom = atom(false);
-// Playing fills the plain dot of every letter first, in quick succession. Then,
-// as each letter is first read, a line runs from its dot and the dot it reaches
-// fills. Each moves on easing.dev's "Swift" spring
-// (https://www.easing.dev/swift), sped up without changing its shape: stiffness
-// grows by the square of the speed, damping by the speed.
-const DRAW_SPEED = 1.6;
-const DRAW_SPRING = { type: "spring", mass: 0.3, stiffness: 280 * DRAW_SPEED ** 2, damping: 18 * DRAW_SPEED } as const;
-// Seconds for that spring to all but settle, drawing a line or filling a dot.
-const DRAW_DURATION = 0.2 / DRAW_SPEED;
-const FILL_DURATION = 0.2 / DRAW_SPEED;
-// A letter read again swells the dot it becomes, to this radius and back.
-const PULSE_RADIUS = 4.3;
-const PULSE = { duration: 0.3, ease: "easeInOut" } as const;
-// Between one plain dot starting to fill and the next.
-const FILL_STAGGER = 0.05 / DRAW_SPEED;
-// A moment to see the plain dots before the first letter is read.
-const DRAW_PAUSE = 0.4;
-
 /** The letters in `text`, once each, in the order they first appear. */
-function lettersOf(text: string) {
+export function lettersOf(text: string) {
   return [...new Set(text)].filter((char) => ALPHABET.includes(char));
 }
 
@@ -84,8 +77,6 @@ const mysteryAtom = atom({ ...MYSTERIES[0], picked: false });
 // The key the reader is trying on it.
 const guessAtom = atom(0);
 
-const SPRING = { stiffness: 200, damping: 24 };
-
 function mod(n: number, m: number) {
   return ((n % m) + m) % m;
 }
@@ -100,7 +91,7 @@ function shiftWithin(symbols: string, char: string, shift: number) {
   return index === -1 ? null : symbols[mod(index + shift, symbols.length)];
 }
 
-function encrypt(text: string, shift: number) {
+export function encrypt(text: string, shift: number) {
   return [...text.toUpperCase()]
     .map((char) => shiftWithin(ALPHABET, char, shift) ?? char)
     .join("");
@@ -942,7 +933,6 @@ export function CaesarCipher() {
         : { ...MYSTERIES[Math.floor(Math.random() * MYSTERIES.length)], picked: true },
     );
   }, [setMystery]);
-  const cipherText = encrypt(plainText, shift);
   // The receiver has found the shift that undoes the sender's.
   const solved = breaking
     ? isUndone(mystery.key, shift)
@@ -953,8 +943,7 @@ export function CaesarCipher() {
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [playIndex, setPlayIndex] = useAtom(playIndexAtom);
   const [held, setHeld] = useAtom(playHeldAtom);
-  const fillSeconds = (lettersOf(plainText).length - 1) * FILL_STAGGER + FILL_DURATION;
-  usePlayback(plainText, held ? null : playIndex, setPlayIndex, (fillSeconds + DRAW_PAUSE) * 1000, CAESAR_STEP_MS);
+  usePlayback(plainText, held ? null : playIndex, setPlayIndex, introSeconds(lettersOf(plainText).length) * 1000, CAESAR_STEP_MS);
   const playing = playIndex !== null;
   // Stopping, however it happens, lets the next playback run.
   useEffect(() => {
@@ -970,13 +959,51 @@ export function CaesarCipher() {
   const grid = useGridLayout(visual);
 
   return (
-    <div
+    <CaesarVisual
       ref={visual}
-      className="grid gap-y-8 justify-items-center w-full"
+      plainText={plainText}
+      shift={shift}
+      playIndex={playIndex}
+      activeIndex={activeIndex}
+      setActiveIndex={setHoverIndex}
+      solved={solved}
       style={
         grid.gap === null ? undefined : { rowGap: grid.gap, transform: `translateY(${grid.offset}px)` }
       }
-    >
+    />
+  );
+}
+
+/**
+ * The message over the wheel, drawn entirely from its props: at rest, pointing
+ * at one pair, or on a step of playback. Also drawn by the dev animator.
+ */
+export function CaesarVisual({
+  ref,
+  plainText,
+  shift,
+  playIndex,
+  activeIndex,
+  setActiveIndex,
+  solved,
+  style,
+}: {
+  ref?: Ref<HTMLDivElement>;
+  plainText: string;
+  shift: number;
+  /** Where playback is: -1 before the first character, null when not playing. */
+  playIndex: number | null;
+  /** The character picked out, if any. */
+  activeIndex: number | null;
+  setActiveIndex: Dispatch<SetStateAction<number | null>>;
+  solved: boolean;
+  style?: CSSProperties;
+}) {
+  const playing = playIndex !== null;
+  const cipherText = encrypt(plainText, shift);
+
+  return (
+    <div ref={ref} className="grid gap-y-8 justify-items-center w-full" style={style}>
       {/* The message above the wheel: each character over what it becomes. */}
       <PairRow
         fade={false}
@@ -984,7 +1011,7 @@ export function CaesarCipher() {
         plainText={plainText}
         cipherText={cipherText}
         activeIndex={activeIndex}
-        setActiveIndex={setHoverIndex}
+        setActiveIndex={setActiveIndex}
         solved={solved && !playing}
         encodedUpTo={playing ? playIndex : undefined}
       />
@@ -999,8 +1026,6 @@ export function CaesarCipher() {
     </div>
   );
 }
-
-const LETTER_SLIDE_MS = 200;
 
 /**
  * A letter that, when it changes, slides out to the left as the new one slides
