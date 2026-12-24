@@ -12,6 +12,7 @@ pnpm dev
 ## Layout
 
 - `app/routes.ts` lists every route. Pages live under `app/routes/`, each with a `route.tsx` (meta + layout) and usually a `page.mdx` (the post).
+- `app/content/notes/` holds short notes. Each `<note>.mdx` is served at `/n/<note>` and listed on every note page; export a `metadata` object with a `title` (and optionally `date` and `description`).
 - `app/mdx-components.tsx` maps the components every MDX page can use.
 - `app/routes/api/` holds the newsletter endpoints.
 - `workers/app.ts` is the Worker entry; `wrangler.json` configures it.
