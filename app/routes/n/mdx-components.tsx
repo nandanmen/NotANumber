@@ -11,7 +11,7 @@ export const noteComponents = {
     <ol className="grid list-decimal gap-y-2 pl-6 tabular-nums marker:text-gray-9">{children}</ol>
   ),
   ul: ({ children }: { children?: ReactNode }) => (
-    <ul className="grid list-disc gap-y-2 pl-6">{children}</ul>
+    <ul className="grid list-disc gap-y-2 pl-6 [li>&]:mt-2">{children}</ul>
   ),
   a: ({ children, href }: { children?: ReactNode; href?: string }) => (
     <a className="underline [overflow-wrap:anywhere]" href={href}>
@@ -21,6 +21,8 @@ export const noteComponents = {
   strong: ({ children }: { children?: ReactNode }) => (
     <strong className="font-medium">{children}</strong>
   ),
+  // The site-wide hr spans the article grid's three columns, which notes don't have.
+  hr: () => <hr className="my-4 border-gray-7" />,
   pre: CodeBlock,
   Button,
   Toolbar,

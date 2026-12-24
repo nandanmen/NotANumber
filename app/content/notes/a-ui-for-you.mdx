@@ -1,0 +1,90 @@
+export const metadata = {
+  title: "A UI for you",
+  date: "2026-12-21",
+};
+
+- Chat inputs and prompt boxes aren’t the way. They put the onus of figuring out what to do on the user.
+- The interface should infer a limited subset of actions based on what it knows about the user
+
+Since time immemorial, product designers have tried to infer the needs of their users. We would design interfaces based on certain personas and their jobs-to-be-done. We would ask questions like:
+
+- What is it they’re trying to do?
+- What’s the problem they’re looking to solve?
+- What do they know about the problem space?
+
+All to create an interface that anticipates the users’ needs, guiding them to the solutions to their problems.
+
+Fast forward to 2026. Through AI, humans can finally speak to computers in natural language, allowing programs to be much more dynamic and personal in nature.
+
+Naturally, this means product designers no longer need to guess what a user might want. They can simply tell our software what they want, right?
+
+---
+
+Well, not quite. At least, I don’t think so.
+
+Since the advent of ChatGPT, more and more apps are introducing “chat with the app” interfaces:
+
+---
+
+This interface makes sense at first. Chat UI is by and large the primary way people interact with AI, so it makes sense that you would want a similar interface for your app.
+
+Except the problem with exposing a chat UI first and foremost is that **you’re putting the burden of figuring out what the user wants on the user themself.** With chat, not only must the user articulate what they want, they have to know *what* it is they want in the first place.
+
+---
+
+If not chat, then what?
+
+Think about dinner for a second. If I asked you “what do you want for dinner?”, you’ll probably start asking yourself:
+
+- What are the nearby restaurants?
+- What have I had this week?
+- What am I craving right now?
+
+These thoughts require effort, even if subconsciously.
+
+On the other hand, if I asked you “would you like pizza, tacos, or sushi for dinner?”, you’ll probably have an easier time picking one of the three options.
+
+This is the difference between asking an *open* question—where there’s no concrete list of answers—and a *closed* question—where there is a concrete list.
+
+---
+
+In the context of software, this means putting suggestions, not \_\_.
+
+One of the things AI is great at is pattern recognition. Given large volumes of data, AI is able to, at runtime, suggest likely actions the user would want to take. This lets us build malleable, generative, **proactive** software.
+
+---
+
+Proactive software is one that anticipates your next action. Given the current state, the AI determines what is the most likely thing that you will do next.
+
+Let’s take a look at a few scenarios.
+
+1. Your latest deploy failed because you forgot to set a new secret variable.
+   - Chat → “Why did my build fail?”
+   - Proactive → “Set secret STRIPE_KEY”
+2. You visit the metrics page because your app feels slow and you notice your API’s latency is spiking.
+   - Chat → “Why is my latency spiking?”
+   - Proactive → “Roll back to v123” / “PR a fix to stop leaky connections”
+3. You receive an email that your bill is 200% over your monthly average.
+   - Chat → “Why did my bill go up?”
+   - Proactive → “Turn off 20 unused previews”
+4. You go to your application’s page after creating a new database.
+   - Chat → “How do I connect my new database to my app?”
+   - Proactive → “Connect database”
+5. You’re about to deploy a migration that drops a table that’s still being read by another service.
+   - Chat → Nothing, because you didn’t realize it’s still being used
+   - Proactive → “Make a PR to the API to stop reading from the table” / “Deploy anyway”
+
+---
+
+Proactive UI can go further than inline recommendations. Entire pages can change based on the needs of the user.
+
+- Static homepage → list of recent resources
+- Proactive homepage → warning on API spike with buttons showing what can be done
+
+---
+
+## Search, not converse
+
+One place where natural language shines is the search bar.
+
+- Answering questions could build generative UI, e.g. “what was the impact of last week’s caching change?”
