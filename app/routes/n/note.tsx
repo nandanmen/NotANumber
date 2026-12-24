@@ -43,7 +43,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const notFound = isRouteErrorResponse(error) && error.status === 404;
 
   return (
-    <main className="text-lg leading-relaxed pt-16 pb-32 px-5 lg:pt-1.5 lg:px-0">
+    <main className="text-base leading-relaxed pt-16 pb-32 px-5 lg:pt-1.5 lg:px-0">
       <div className="max-w-[60ch] mx-auto grid gap-y-6">
         <h1 className="text-4xl font-serif">{notFound ? "Note not found" : "Oops"}</h1>
         <p>
@@ -61,7 +61,7 @@ export default function Note() {
   const Content = getNoteComponent(slug);
 
   return (
-    <main className="text-lg leading-relaxed pt-16 pb-32 px-5 lg:pt-1.5 lg:px-0">
+    <main className="text-base leading-relaxed pt-16 pb-32 px-5 lg:pt-1.5 lg:px-0">
       <article className="max-w-[60ch] mx-auto grid grid-cols-[minmax(0,1fr)] gap-y-6 [&_:not(pre)>code]:bg-white [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:rounded-sm [&_:not(pre)>code]:ring-1 [&_:not(pre)>code]:ring-black/15 [&_:not(pre)>code]:text-[0.875em]">
         <h1 className="text-4xl font-serif">{title}</h1>
         <Suspense>

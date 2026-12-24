@@ -24,7 +24,7 @@ function Mock({
     // past the text on both sides where there's room.
     <figure
       aria-label={label}
-      className="mt-6 mb-8 -ml-6 max-sm:-ml-11 max-sm:-mr-5 xl:-mr-32 xl:-ml-38"
+      className="mt-6 mb-8 -ml-6 max-sm:-ml-11 max-sm:-mr-5 md:-mr-9 md:-ml-15 xl:-mr-41 xl:-ml-47"
     >
       <Paper>
         {/* Runs the whole height of the paper, like the hole margins' edges. */}
