@@ -51,12 +51,3 @@ export function curveOf(easing: Easing, points = 40): number[] {
     return 1;
   });
 }
-
-export function describeEasing(easing: Easing) {
-  if (easing.type === "instant") return "instant";
-  if (easing.type === "spring") {
-    const mass = easing.mass === undefined ? "" : `, mass ${easing.mass}`;
-    return `spring ${Math.round(easing.stiffness)} / ${Math.round(easing.damping * 10) / 10}${mass}`;
-  }
-  return easing.type;
-}

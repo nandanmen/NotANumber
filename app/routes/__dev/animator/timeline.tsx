@@ -1,8 +1,11 @@
-import { curveOf, describeEasing, durationOf } from "./easing";
+import { motion } from "motion/react";
+import { curveOf, durationOf } from "./easing";
 import type { Track } from "./types";
 
 /** The shortest axis, so a transition of instant changes still has one. */
 const MIN_SPAN = 0.2;
+
+const SPEEDS = [1, 0.5, 0.25, 0.1];
 
 const ms = (seconds: number) => `${Math.round(seconds * 1000)}ms`;
 
@@ -12,6 +15,8 @@ export function Timeline({
   trigger,
   tracks,
   replaying,
+  speed,
+  onSpeedChange,
   onReplay,
   onClose,
 }: {
@@ -20,6 +25,9 @@ export function Timeline({
   tracks: Track[];
   /** Changes each time the transition starts playing, restarting the playhead. */
   replaying: number | null;
+  /** How fast the previews animate, as a share of real time. */
+  speed: number;
+  onSpeedChange: (speed: number) => void;
   onReplay: () => void;
   onClose: () => void;
 }) {
@@ -36,7 +44,7 @@ export function Timeline({
     { length: Math.round(span * 10) + 1 },
     (_, i) => i / 10,
   );
-  const columns = "grid grid-cols-[minmax(0,22rem)_1fr_13rem] gap-x-4";
+  const columns = "grid grid-cols-[minmax(0,22rem)_1fr] gap-x-4";
 
   return (
     <section
@@ -46,9 +54,20 @@ export function Timeline({
       <header className="sticky top-0 z-10 flex items-center gap-x-4 bg-page py-3">
         <h2 className="font-medium whitespace-nowrap">{title}</h2>
         <p className="min-w-0 flex-1 text-gray-11">{trigger}</p>
-        <span className="font-mono text-xs tabular-nums whitespace-nowrap">
-          {total ? ms(total) : "instant"}
-        </span>
+        <label className="flex items-center gap-x-1.5 font-mono text-xs text-gray-11">
+          speed
+          <select
+            className="h-7 rounded border border-gray-7 bg-surface px-2 text-gray-12"
+            value={speed}
+            onChange={(event) => onSpeedChange(Number(event.target.value))}
+          >
+            {SPEEDS.map((option) => (
+              <option key={option} value={option}>
+                {option}×
+              </option>
+            ))}
+          </select>
+        </label>
         <button
           type="button"
           className="h-7 rounded bg-gray-12 px-3 text-gray-1 cursor-pointer"
@@ -77,7 +96,6 @@ export function Timeline({
             </span>
           ))}
         </div>
-        <span />
       </div>
       <div className="relative">
         <ul>
@@ -124,13 +142,6 @@ export function Timeline({
                   </div>
                 )}
               </div>
-              <div className="font-mono text-[11px] leading-tight text-gray-11">
-                <div>{describeEasing(row.easing)}</div>
-                <div className="tabular-nums">
-                  {row.delay ? `+${ms(row.delay)} ` : ""}
-                  {row.duration ? ms(row.duration) : ""}
-                </div>
-              </div>
             </li>
           ))}
         </ul>
@@ -141,14 +152,11 @@ export function Timeline({
           >
             <span />
             <div className="relative">
-              <span
+              <motion.span
                 key={replaying}
-                ref={(element) => {
-                  element?.animate([{ left: "0%" }, { left: at(total) }], {
-                    duration: total * 1000,
-                    fill: "forwards",
-                  });
-                }}
+                initial={{ left: "0%" }}
+                animate={{ left: at(total) }}
+                transition={{ duration: total, ease: "linear" }}
                 className="absolute inset-y-0 w-px bg-red-9"
               />
             </div>

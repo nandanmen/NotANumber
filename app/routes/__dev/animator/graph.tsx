@@ -1,3 +1,4 @@
+import { delay } from "motion/react";
 import { useEffect, useState } from "react";
 import { GRID_SIZE } from "../../encryption/components/paper";
 import { Canvas } from "./canvas";
@@ -9,6 +10,7 @@ import type {
   TransitionDefinition,
   Values,
 } from "./types";
+import { useClockSpeed } from "./use-clock-speed";
 
 // How long a replay shows where it starts from, long enough for that frame's
 // own animations to finish.
@@ -62,6 +64,7 @@ export function Graph({ animation }: { animation: AnimationDefinition }) {
   const [stateValues, setStateValues] = useState<Record<string, Values>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [node, setNode] = useState<string | null>(null);
+  const [speed, setSpeed] = useState(1);
   // `run` tells replays apart; `playing` is false while showing the start.
   const [replay, setReplay] = useState<{
     run: number;
@@ -99,12 +102,11 @@ export function Graph({ animation }: { animation: AnimationDefinition }) {
 
   useEffect(() => {
     if (!replay || replay.playing) return;
-    const timeout = setTimeout(
-      () => setReplay({ ...replay, playing: true }),
-      REPLAY_HOLD_MS,
-    );
-    return () => clearTimeout(timeout);
+    return delay(() => setReplay({ ...replay, playing: true }), REPLAY_HOLD_MS);
   }, [replay]);
+
+  // Only slowed while the timeline, which says so, is open.
+  useClockSpeed(transition ? speed : 1);
 
   const select = (id: string | null) => {
     setSelected(id);
@@ -351,6 +353,11 @@ export function Graph({ animation }: { animation: AnimationDefinition }) {
           trigger={transition.trigger(values)}
           tracks={transition.tracks(values, frames.from, frames.to)}
           replaying={replay?.playing ? replay.run : null}
+          speed={speed}
+          onSpeedChange={(next) => {
+            setSpeed(next);
+            setReplay(null);
+          }}
           onReplay={() =>
             setReplay((current) => ({
               run: (current?.run ?? 0) + 1,

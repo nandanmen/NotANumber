@@ -1047,69 +1047,64 @@ function SlidingLetter({
   /** Seconds to hold back scaling in. */
   delay?: number;
 }) {
-  const incoming = useRef<HTMLSpanElement>(null);
   const outgoing = useRef<HTMLSpanElement>(null);
   const shown = useRef(letter);
   const shownShift = useRef(shift);
   const changedAt = useRef(Number.NEGATIVE_INFINITY);
-  const slides = useRef<Animation[]>([]);
+  const animation = useRef<ReturnType<typeof animate>>(undefined);
+  // How far the slide and the scaling in have got, both 1 at rest. Animated as
+  // bare values so Motion's clock drives them, not the browser's.
+  const slide = useMotionValue(1);
+  const grow = useMotionValue(1);
+  const incomingX = useTransform(slide, (t) => `${(1 - t) * 100}%`);
+  const incomingOpacity = useTransform([slide, grow], ([s, g]: number[]) => s * g);
+  const outgoingX = useTransform(slide, (t) => `${-t * 100}%`);
+  const outgoingOpacity = useTransform(slide, (t) => 1 - t);
 
   useLayoutEffect(() => {
     const previous = shown.current;
     const shifted = shift === undefined || shift !== shownShift.current;
     // Noted even if this letter stays, as a space does.
     shownShift.current = shift;
-    if (previous === letter || !incoming.current || !outgoing.current) return;
+    if (previous === letter || !outgoing.current) return;
     const now = performance.now();
     const rapid = now - changedAt.current < LETTER_SLIDE_MS;
     shown.current = letter;
     changedAt.current = now;
 
-    for (const slide of slides.current) slide.cancel();
-    slides.current = [];
+    animation.current?.stop();
+    slide.jump(1);
+    grow.jump(1);
     if (rapid) return;
 
-    const timing = { duration: LETTER_SLIDE_MS, easing: "ease-out" };
+    const timing = { duration: LETTER_SLIDE_MS / 1000, ease: "easeOut" } as const;
     if (shift !== undefined && playing && previous === null) {
-      slides.current = [
-        incoming.current.animate(
-          [
-            { transform: "scale(0)", opacity: 0 },
-            { transform: "scale(1)", opacity: 1 },
-          ],
-          // Filled backwards, so the letter stays unseen through the delay.
-          { ...timing, delay: delay * 1000, fill: "backwards" },
-        ),
-      ];
+      // Unseen through the delay.
+      grow.jump(0);
+      animation.current = animate(grow, 1, { ...timing, delay });
       return;
     }
     if (!shifted) return;
     outgoing.current.textContent = previous;
-    slides.current = [
-      outgoing.current.animate(
-        [
-          { transform: "translateX(0)", opacity: 1 },
-          { transform: "translateX(-100%)", opacity: 0 },
-        ],
-        timing,
-      ),
-      incoming.current.animate(
-        [
-          { transform: "translateX(100%)", opacity: 0 },
-          { transform: "translateX(0)", opacity: 1 },
-        ],
-        timing,
-      ),
-    ];
-  }, [letter, shift, playing, delay]);
+    slide.jump(0);
+    animation.current = animate(slide, 1, timing);
+  }, [letter, shift, playing, delay, slide, grow]);
 
   return (
     <>
       {/* The old letter, filled in above and only visible while it slides. */}
-      <span ref={outgoing} aria-hidden="true" className="absolute inset-0 grid place-items-center opacity-0" />
-      <span ref={incoming} className="absolute inset-0 grid place-items-center">
+      <motion.span
+        ref={outgoing}
+        aria-hidden="true"
+        className="absolute inset-0 grid place-items-center"
+        style={{ x: outgoingX, opacity: outgoingOpacity }}
+      />
+      <motion.span
+        className="absolute inset-0 grid place-items-center"
+        style={{ x: incomingX, scale: grow, opacity: incomingOpacity }}
+      >
         {letter}
-      </span>
+      </motion.span>
     </>
   );
 }
