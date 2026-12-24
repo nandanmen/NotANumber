@@ -8,6 +8,7 @@ import {
   motionValue,
   useInView,
   useMotionValue,
+  useMotionValueEvent,
   useSpring,
   useTransform,
 } from "motion/react";
@@ -1250,6 +1251,11 @@ export function CaesarControls() {
   );
 }
 
+// How the dev toolbars look.
+const DEV_TOOLBAR =
+  "flex flex-wrap items-end justify-center gap-3 rounded-lg bg-gray-2 p-3 font-mono text-xs text-gray-11 shadow-lg ring ring-border";
+const DEV_FIELD = "h-7 rounded border border-gray-7 bg-surface px-2 text-gray-12 disabled:text-gray-9";
+
 /**
  * Puts the wheel in any state: the cipher's arguments, and either at rest or
  * held on one step of the animation.
@@ -1272,14 +1278,12 @@ function DevControls() {
     setPlayIndex(within[Math.max(0, Math.min(next, within.length - 1))]);
   };
 
-  const field = "h-7 rounded border border-gray-7 bg-surface px-2 text-gray-12 disabled:text-gray-9";
-
   return (
-    <div className="flex flex-wrap items-end justify-center gap-3 rounded-lg bg-gray-2 p-3 font-mono text-xs text-gray-11 shadow-lg ring ring-border">
+    <div className={DEV_TOOLBAR}>
       <label className="grid gap-1">
         input
         <input
-          className={`${field} w-44`}
+          className={`${DEV_FIELD} w-44`}
           value={input}
           onChange={(event) => {
             const next = event.target.value.toUpperCase();
@@ -1293,7 +1297,7 @@ function DevControls() {
         shift
         <input
           type="number"
-          className={`${field} w-16`}
+          className={`${DEV_FIELD} w-16`}
           min={minShift}
           max={maxShift}
           value={shift}
@@ -1303,7 +1307,7 @@ function DevControls() {
       <label className="grid gap-1">
         state
         <select
-          className={field}
+          className={DEV_FIELD}
           value={animating ? "animating" : "rest"}
           onChange={(event) => {
             if (event.target.value === "animating") hold(0);
@@ -1830,18 +1834,33 @@ function seededPad(seed: number) {
 }
 const padAtom = atom(seededPad(7));
 
-// The message sheet, then the pad: when the pad moves over it, and how the
-// letters then change, line by line and left to right. In seconds.
-const PAD_WAIT = 1;
+/**
+ * Where the reader or the dev toolbar has put the pad, or null to play as it
+ * comes into view: waiting below the letter, or laid over it, `y` short of
+ * covering it all.
+ * `slide` is whether it slides there or jumps.
+ */
+type HeldPad = { state: "idle" | "overlaid"; y: number; slide: boolean };
+const heldPadAtom = atom<HeldPad | null>(null);
+
+// How long the pad waits once in view, then takes to slide over the letter, and
+// each character to change as it's covered. With a new key they all change again,
+// line by line and left to right. In seconds.
+const PAD_WAIT = 0.4;
 const PAD_SLIDE = 0.7;
-const PAD_LINE_STAGGER = 0.08;
-const PAD_COLUMN_STAGGER = 0.012;
-const PAD_TICK = 0.35;
+// How far the pad is turned once laid down, in degrees: enough to look placed by
+// hand, but not to take the shifts away from their letters.
+const PAD_TILT = -1.2;
+const PAD_LINE_STAGGER = 0.05;
+const PAD_COLUMN_STAGGER = 0.008;
+const PAD_TICK = 0.22;
 
 // A page 12 cells of the paper's grid wide and 17 tall, within a hair of A4's
 // shape, and the grid of characters typed on it.
 const PAGE = { width: 12 * GRID_SIZE, height: 17 * GRID_SIZE };
 const CHAR = { width: 13, height: 28, columns: 26 };
+// How far below the letter the pad waits, a cell under it.
+const PAD_DROP = PAGE.height + GRID_SIZE;
 const PAGE_MARGIN = (PAGE.width - CHAR.columns * CHAR.width) / 2;
 
 /** Every character of the letter at its place on the page. */
@@ -1871,17 +1890,30 @@ const PAD_CELLS = typeset(PAD_LETTER);
 // Where the first line's letters sit, centring the text down the page.
 const PAGE_TOP = (PAGE.height - (PAD_CELLS[PAD_CELLS.length - 1].line + 1) * CHAR.height) / 2 + 12;
 
+const PAD_LINES = Array.from({ length: PAD_CELLS[PAD_CELLS.length - 1].line + 1 }, (_, line) => line);
+
+/** The nearest place to `y` that the pad can be put. */
+const padWithin = (y: number, max = PAD_DROP) => Math.max(0, Math.min(Math.round(y), max));
+
 const cellX = (column: number) => PAGE_MARGIN + column * CHAR.width + CHAR.width / 2;
 const cellY = (line: number) => PAGE_TOP + line * CHAR.height;
 
-/** `plain`, counting through the alphabet to and from `shift` letters on. */
-function TickingLetter({ plain, shift, delay }: { plain: string; shift: number; delay: number }) {
+/**
+ * `plain`, counting through the alphabet to `shift` letters on while `covered`,
+ * and back when not. It changes as soon as it's covered, but waits `delay`
+ * seconds to change to a new shift.
+ */
+function TickingLetter({ plain, shift, covered, delay }: { plain: string; shift: number; covered: boolean; delay: number }) {
   const [offset, setOffset] = useState(0);
   const current = useRef(0);
+  const wasCovered = useRef(covered);
+  const target = covered ? shift : 0;
   useEffect(() => {
-    const animation = animate(current.current, shift, {
+    const rekeyed = wasCovered.current === covered;
+    wasCovered.current = covered;
+    const animation = animate(current.current, target, {
       duration: PAD_TICK,
-      delay,
+      delay: rekeyed ? delay : 0,
       ease: "easeOut",
       onUpdate: (value) => {
         current.current = value;
@@ -1889,7 +1921,7 @@ function TickingLetter({ plain, shift, delay }: { plain: string; shift: number; 
       },
     });
     return () => animation.stop();
-  }, [shift, delay]);
+  }, [target, covered, delay]);
   return encrypt(plain, offset);
 }
 
@@ -1941,75 +1973,128 @@ function useSnapToGrid(ref: React.RefObject<HTMLElement | null>) {
 
 /**
  * The one-time pad: a letter on a sheet of paper, and below it a see-through
- * sheet with a random shift for each letter, in the letter's place. Coming into
- * view, the second is laid over the first, and each letter moves on by its
- * shift. Hovering a letter picks out each place it appears.
+ * sheet with a random shift for each letter, just below its place. Coming into
+ * view, the second is laid over the first, a little askew. Each letter moves on by
+ * its shift as the pad covers it. The pad can be dragged up and down, and stays
+ * where it's left.
  */
 export function OneTimePad() {
   const pad = useAtomValue(padAtom);
-  const [active, setActive] = useState<string | null>(null);
   const figure = useRef<HTMLDivElement>(null);
-  const covered = useInView(figure, { amount: 0.6 });
+  const inView = useInView(figure, { amount: 0.6 });
   const offset = useSnapToGrid(figure);
-  const delayOf = (column: number, line: number) =>
-    covered ? PAD_WAIT + PAD_SLIDE + line * PAD_LINE_STAGGER + column * PAD_COLUMN_STAGGER : 0;
+  const [held, setHeld] = useAtom(heldPadAtom);
+  // Leaving lets go of the pad, so it plays again on the way back.
+  useEffect(() => {
+    if (!inView) setHeld(null);
+    return () => setHeld(null);
+  }, [inView, setHeld]);
+  const target = held ? (held.state === "idle" ? PAD_DROP : held.y) : inView ? 0 : PAD_DROP;
+  const slide = held?.slide ?? true;
+  const wait = !held && inView ? PAD_WAIT : 0;
+
+  // How far down from covering the page the pad is.
+  const y = useMotionValue(PAD_DROP);
+  useEffect(() => {
+    if (!slide) {
+      y.set(target);
+      return;
+    }
+    const animation = animate(y, target, { duration: PAD_SLIDE, delay: wait, ease: [0.32, 0.72, 0, 1] });
+    return () => animation.stop();
+  }, [y, target, slide, wait]);
+  const transform = useTransform(y, (value) => {
+    const drop = value / PAD_DROP;
+    // Waiting a cell below, less the pixel the two pages' edges share.
+    return `translateY(calc((100% + ${GRID_SIZE - 1}px) * ${drop})) rotate(${PAD_TILT * (1 - drop)}deg)`;
+  });
+  // How many of the letter's lines are under the pad.
+  const [overlap, setOverlap] = useState(0);
+  useMotionValueEvent(y, "change", (value) => {
+    setOverlap(PAD_LINES.filter((line) => cellY(line) > value).length);
+  });
   const page = `0 0 ${PAGE.width} ${PAGE.height}`;
+
+  // Where the pointer and the pad were when the pad was picked up.
+  const grab = useRef<{ pointer: number; y: number } | null>(null);
+  const pickUp = (event: React.PointerEvent<HTMLElement>) => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    grab.current = { pointer: event.clientY, y: y.get() };
+    setHeld({ state: "overlaid", y: padWithin(y.get()), slide: false });
+  };
+  const drag = (event: React.PointerEvent<HTMLElement>) => {
+    const element = figure.current;
+    if (!grab.current || !element) return;
+    const scale = element.offsetWidth / (PAGE.width + 1);
+    // Where the pad is clipped to the page, a strip stays in reach.
+    const clipped = getComputedStyle(element).clipPath !== "none";
+    const next = grab.current.y + (event.clientY - grab.current.pointer) / scale;
+    setHeld({ state: "overlaid", y: padWithin(next, clipped ? PAGE.height - 2 * GRID_SIZE : PAD_DROP), slide: false });
+  };
+  const letGo = () => {
+    grab.current = null;
+  };
 
   return (
     // A pixel more than the page's cells each way, so its edges lie over the
-    // grid lines at both ends. On small screens the pad is clipped to the page,
-    // to stay off the text below.
+    // grid lines at both ends. On small screens the pad is clipped to just past
+    // the page, to stay off the text below but keep its tilted corners.
     <div
       ref={figure}
-      className="relative w-[385px] max-w-[calc(100%-2rem)] aspect-[385/545] mx-auto font-mono select-none max-lg:overflow-hidden"
+      className="relative w-[385px] max-w-[calc(100%-2rem)] aspect-[385/545] mx-auto font-mono select-none max-lg:[clip-path:inset(-12px)]"
       style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
     >
       <svg viewBox={page} className="block w-full h-full bg-surface border border-gray-12" role="img" aria-label={PAD_LETTER.join(" ")}>
-        {PAD_CELLS.map(({ char, column, line, place }) => {
-          const picked = place !== null && active === char;
-          return (
-            <g key={`${line}-${column}`} onMouseEnter={() => setActive(place === null ? null : char)} onMouseLeave={() => setActive(null)}>
-              <rect
-                x={cellX(column) - CHAR.width / 2}
-                y={cellY(line) - 10}
-                width={CHAR.width}
-                height={20}
-                className={picked ? "fill-gray-12" : "fill-transparent"}
+        {PAD_CELLS.map(({ char, column, line, place }) => (
+          <text
+            key={`${line}-${column}`}
+            x={cellX(column)}
+            y={cellY(line)}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fontSize={16}
+            className="fill-gray-12"
+          >
+            {place === null ? char : (
+              <TickingLetter
+                plain={char}
+                shift={pad[place]}
+                // The pad comes from below, so covers the last lines first.
+                covered={line >= PAD_LINES.length - overlap}
+                delay={line * PAD_LINE_STAGGER + column * PAD_COLUMN_STAGGER}
               />
-              <text x={cellX(column)} y={cellY(line)} textAnchor="middle" dominantBaseline="central" fontSize={16} className={picked ? "fill-gray-1" : "fill-gray-12"}>
-                {place === null ? char : <TickingLetter plain={char} shift={covered ? pad[place] : 0} delay={delayOf(column, line)} />}
-              </text>
-            </g>
-          );
-        })}
+            )}
+          </text>
+        ))}
       </svg>
-      <svg
-        viewBox={page}
+      <motion.div
         aria-hidden="true"
-        className="absolute inset-0 w-full h-full bg-blue-9/10 border border-blue-9 fill-blue-11 pointer-events-none"
-        style={{
-          // Waiting a cell below, less the pixel the two pages' edges share.
-          transform: covered ? "translateY(0)" : `translateY(calc(100% + ${GRID_SIZE - 1}px))`,
-          transition: `transform ${PAD_SLIDE}s cubic-bezier(0.32, 0.72, 0, 1) ${covered ? PAD_WAIT : 0}s`,
-        }}
+        className="absolute inset-0 bg-gray-9/10 border border-gray-9 shadow-[0_1px_2px_rgb(0_0_0/0.08),0_6px_16px_rgb(0_0_0/0.12)] cursor-grab active:cursor-grabbing touch-none"
+        style={{ transform }}
+        onPointerDown={pickUp}
+        onPointerMove={drag}
+        onPointerUp={letGo}
+        onPointerCancel={letGo}
       >
-        {PAD_CELLS.map(({ column, line, place }) =>
-          place === null ? null : (
-            <text
-              key={`${line}-${column}`}
-              x={cellX(column)}
-              y={cellY(line)}
-              textAnchor="middle"
-              dominantBaseline="central"
-              fontSize={8}
-              // Steps down out of the letter's way as the letter changes.
-              style={{ transform: `translateY(${covered ? 13 : 0}px)`, transition: `transform ${PAD_TICK}s ease-out ${delayOf(column, line)}s` }}
-            >
-              {pad[place]}
-            </text>
-          ),
-        )}
-      </svg>
+        <svg viewBox={page} className="block w-full h-full fill-gray-11">
+          {PAD_CELLS.map(({ column, line, place }) =>
+            place === null ? null : (
+              <text
+                key={`${line}-${column}`}
+                x={cellX(column)}
+                // Under where the letter shows through.
+                y={cellY(line) + 13}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fontSize={8}
+              >
+                {pad[place]}
+              </text>
+            ),
+          )}
+        </svg>
+      </motion.div>
     </div>
   );
 }
@@ -2032,9 +2117,65 @@ export function OneTimePadControls() {
 // On small screens, the figure shows up right below its button.
 OneTimePadControls.figurePlacement = "after" satisfies FigurePlacement;
 
+/** Slides the pad between its two states, or holds it partway over the letter. */
+function PadDevControls() {
+  const [held, setHeld] = useAtom(heldPadAtom);
+  const inSection = useScroller().activeSection === PAD_SECTION;
+  if (!inSection) return null;
+
+  const { state, y } = held ?? { state: "overlaid", y: 0 };
+  const setY = (next: number) =>
+    setHeld({ state: "overlaid", y: padWithin(next), slide: false });
+
+  return (
+    <div className={DEV_TOOLBAR}>
+      <label className="grid gap-1">
+        state
+        <select
+          className={DEV_FIELD}
+          value={state}
+          onChange={(event) => setHeld({ state: event.target.value as HeldPad["state"], y: 0, slide: true })}
+        >
+          <option value="idle">idle</option>
+          <option value="overlaid">overlaid</option>
+        </select>
+      </label>
+      {state === "overlaid" && (
+        <>
+          <label className="grid gap-1">
+            y
+            <input
+              type="number"
+              className={`${DEV_FIELD} w-16`}
+              min={0}
+              max={PAD_DROP}
+              value={y}
+              onChange={(event) => setY(Number(event.target.value))}
+            />
+          </label>
+          <input
+            type="range"
+            aria-label="y"
+            className="h-7 w-32"
+            min={0}
+            max={PAD_DROP}
+            value={y}
+            onChange={(event) => setY(Number(event.target.value))}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+export const StrongerCiphersDevToolbar = import.meta.env.DEV ? PadDevControls : () => null;
+
+// The section of the stronger ciphers that the one-time pad is in.
+const PAD_SECTION = 1;
+
 /** The figure for the stronger ciphers: a substitution, a one-time pad, then Vigenère. */
 export function StrongerCiphers() {
   const { activeSection } = useScroller();
   if (activeSection === 0) return <SubstitutionCipher />;
-  return activeSection === 1 ? <OneTimePad /> : <VigenereCipher />;
+  return activeSection === PAD_SECTION ? <OneTimePad /> : <VigenereCipher />;
 }
