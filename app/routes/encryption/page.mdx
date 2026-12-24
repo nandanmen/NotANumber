@@ -3,6 +3,7 @@ import {
   CaesarCipher,
   CaesarControls,
   CaesarDecryptControls,
+  CaesarDevToolbar,
   SubstitutionControls,
   StrongerCiphers,
 } from "./components/caesar-cipher";
@@ -18,7 +19,7 @@ But _how_ do we do this? How do we encrypt the data in a way that only my comput
 
 </Introduction>
 
-<Scroller figure={<CaesarCipher />}>
+<Scroller figure={<CaesarCipher />} devToolbar={<CaesarDevToolbar />}>
 
 ## Caesar cipher
 

@@ -43,6 +43,32 @@ const decryptShiftAtom = atom(0);
 // null when not playing.
 const playIndexAtom = atom<number | null>(null);
 const PLAY_STEP_MS = 700;
+// The Caesar wheel's steps are quicker.
+const CAESAR_STEP_MS = 500;
+// Set by the dev toolbar to stay on a step rather than play on from it.
+const playHeldAtom = atom(false);
+// Playing fills the plain dot of every letter first, in quick succession. Then,
+// as each letter is first read, a line runs from its dot and the dot it reaches
+// fills. Each moves on easing.dev's "Swift" spring
+// (https://www.easing.dev/swift), sped up without changing its shape: stiffness
+// grows by the square of the speed, damping by the speed.
+const DRAW_SPEED = 1.6;
+const DRAW_SPRING = { type: "spring", mass: 0.3, stiffness: 280 * DRAW_SPEED ** 2, damping: 18 * DRAW_SPEED } as const;
+// Seconds for that spring to all but settle, drawing a line or filling a dot.
+const DRAW_DURATION = 0.2 / DRAW_SPEED;
+const FILL_DURATION = 0.2 / DRAW_SPEED;
+// A letter read again swells the dot it becomes, to this radius and back.
+const PULSE_RADIUS = 4.3;
+const PULSE = { duration: 0.3, ease: "easeInOut" } as const;
+// Between one plain dot starting to fill and the next.
+const FILL_STAGGER = 0.05 / DRAW_SPEED;
+// A moment to see the plain dots before the first letter is read.
+const DRAW_PAUSE = 0.4;
+
+/** The letters in `text`, once each, in the order they first appear. */
+function lettersOf(text: string) {
+  return [...new Set(text)].filter((char) => ALPHABET.includes(char));
+}
 
 // Intercepted messages for the reader to break, short enough for the figure.
 // Paired with their keys by hand, so no ciphertext spells anything unfortunate.
@@ -355,6 +381,128 @@ function Lens({
   );
 }
 
+/**
+ * The pointer's mark on many letters at once: every letter of `text` has its
+ * plain dot filled, and those in `read` are joined to what they become. One
+ * clipped copy of the letters serves all the dots. With `fill`, the plain dots
+ * fill as they mount, in the text's order; the `fresh` letter's line and the
+ * dot it reaches are drawn in as they mount. The dot a `repeat` letter becomes
+ * pulses, once for each `step` it's read on.
+ */
+function RestingPairs({
+  text,
+  read,
+  fresh,
+  repeat,
+  step,
+  fill,
+  angle,
+}: {
+  text: string;
+  read: string[];
+  fresh?: string;
+  repeat?: string;
+  step?: number;
+  fill: boolean;
+  angle: MotionValue<number>;
+}) {
+  const clipId = `pairs${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const angleOf = (char: string) => ALPHABET.indexOf(char) * LETTER_STEP;
+  const dots = [
+    ...lettersOf(text).map((char, order) => ({
+      key: `plain-${char}`,
+      ...polar(angleOf(char), OUTER_RADIUS),
+      r: 3.8,
+      draw: fill,
+      delay: order * FILL_STAGGER,
+      pulse: false,
+    })),
+    ...read.map((char) => ({
+      // Keyed by the step too while pulsing, to mount afresh and pulse again.
+      key: char === repeat ? `shifted-${char}-${step}` : `shifted-${char}`,
+      ...polar(angleOf(char), INNER_RADIUS),
+      r: 3.2,
+      draw: char === fresh,
+      // Fills as the line gets there.
+      delay: DRAW_DURATION,
+      pulse: char === repeat,
+    })),
+  ];
+  // A dot grows from its middle, and with it the white letter it reveals.
+  const grow = ({ r, draw, delay, pulse }: (typeof dots)[number]) =>
+    pulse
+      ? { initial: { r }, animate: { r: [r, PULSE_RADIUS, r] }, transition: PULSE }
+      : {
+          initial: draw ? { r: 0 } : (false as const),
+          animate: { r },
+          transition: { ...DRAW_SPRING, delay },
+        };
+  return (
+    <>
+      {read.map((char) => {
+        // From the edge of the plain dot to the edge of the one it becomes, so
+        // all of the drawing shows.
+        const from = polar(angleOf(char), OUTER_RADIUS - 3.8);
+        const to = polar(angleOf(char), INNER_RADIUS + 3.2);
+        return (
+          <motion.line
+            key={char}
+            x1={from.x}
+            y1={from.y}
+            initial={char === fresh ? { x2: from.x, y2: from.y } : false}
+            animate={{ x2: to.x, y2: to.y }}
+            transition={DRAW_SPRING}
+            className="stroke-gray-12"
+            {...HAIRLINE}
+          />
+        );
+      })}
+      <clipPath id={clipId}>
+        {dots.map((dot) => (
+          <motion.circle key={dot.key} cx={dot.x} cy={dot.y} {...grow(dot)} />
+        ))}
+      </clipPath>
+      {dots.map((dot) => (
+        <motion.circle key={dot.key} cx={dot.x} cy={dot.y} className="fill-gray-12" {...grow(dot)} />
+      ))}
+      <g clipPath={`url(#${clipId})`}>
+        <Ring symbols={ALPHABET} radius={OUTER_RADIUS} dotRadius={3.8} fontSize={4} variant="plain" part="text" textClassName="fill-white" />
+        <Ring symbols={ALPHABET} radius={INNER_RADIUS} dotRadius={3.2} fontSize={3.6} variant="shifted" angle={angle} part="text" textClassName="fill-white" />
+      </g>
+    </>
+  );
+}
+
+/**
+ * The band's outer edge, broken where the line of each letter in `read` crosses
+ * it. The `fresh` letter's break opens along with its line.
+ */
+function RestingEdge({ read, fresh }: { read: string[]; fresh?: string }) {
+  const maskId = `breaks${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  return (
+    <>
+      <mask id={maskId} maskUnits="userSpaceOnUse" x={0} y={0} width={SIZE} height={SIZE}>
+        <rect width={SIZE} height={SIZE} fill="white" />
+        {read.map((char) => {
+          const { x, y } = polar(ALPHABET.indexOf(char) * LETTER_STEP, BAND_OUTER_RADIUS);
+          return (
+            <motion.circle
+              key={char}
+              cx={x}
+              cy={y}
+              fill="black"
+              initial={char === fresh ? { r: 0 } : false}
+              animate={{ r: EDGE_GAP }}
+              transition={DRAW_SPRING}
+            />
+          );
+        })}
+      </mask>
+      <circle cx={CENTER} cy={CENTER} r={BAND_OUTER_RADIUS} className="fill-none stroke-gray-12" mask={`url(#${maskId})`} {...HAIRLINE} />
+    </>
+  );
+}
+
 /** The plain symbol at the pointer, drawn again over the pointer's line. */
 function PointedSymbol({
   char,
@@ -521,26 +669,41 @@ function ShiftArc({
 
 /**
  * The Caesar wheel turned to `shift`. The pointer turns to the active pair, if
- * any, fading the rest; otherwise it rests on A.
+ * any. With none, it's hidden, except during playback, and every letter of
+ * `restingText` is joined to what it becomes instead. With a `playStep`, the
+ * pointer stays hidden and only the letters read so far are joined.
  */
 function CaesarWheel({
   shift,
   activeChar,
   activeCipherChar,
   animatePointer = false,
+  restingText,
+  playStep,
 }: {
   shift: number;
   activeChar?: string;
   activeCipherChar?: string;
   /** Swing the pointer from pair to pair, as when playing, rather than jumping. */
   animatePointer?: boolean;
+  /** The text whose pairs are all marked at rest. */
+  restingText?: string;
+  /** The character of `restingText` playback is on: -1 before the first. */
+  playStep?: number;
 }) {
   const faded = activeChar !== undefined;
   const letterIndex = activeChar ? ALPHABET.indexOf(activeChar) : -1;
   const pointer = usePointer(useNearest(Math.max(letterIndex, 0) * LETTER_STEP, 360), animatePointer);
   const letterAngle = useFollowingSpring(-shift * LETTER_STEP);
-  // The pair stays highlighted unless a non-letter, like a space, is active.
-  const showLetterPair = !faded || letterIndex >= 0;
+  // At rest no pair is picked out, nor when a non-letter, like a space, is
+  // active. Playback shows A before its first letter, to swing from.
+  const showLetterPair = playStep === undefined && (faded ? letterIndex >= 0 : animatePointer);
+  const restingPairs = showLetterPair || animatePointer ? undefined : restingText;
+  const read = lettersOf(playStep === undefined ? (restingPairs ?? "") : (restingPairs ?? "").slice(0, playStep + 1));
+  // The letter being read for the first time, if this step has one.
+  const current = playStep === undefined ? undefined : restingPairs?.[playStep];
+  const fresh = current !== undefined && restingPairs?.indexOf(current) === playStep ? current : undefined;
+  const repeat = current !== fresh ? current : undefined;
   // The hand from the center to the top of the shift arc's circle, where the
   // arc starts. It stays put; only the line joining the pointed pair turns.
   const hand = polar(0, ARC_RADIUS);
@@ -592,7 +755,11 @@ function CaesarWheel({
       </motion.g>
       {/* The outer edge, broken where the line joining the pointed pair
           crosses it. */}
-      <motion.path d={outerEdge} className="fill-none stroke-gray-12" {...HAIRLINE} />
+      {showLetterPair ? (
+        <motion.path d={outerEdge} className="fill-none stroke-gray-12" {...HAIRLINE} />
+      ) : (
+        <RestingEdge read={read} fresh={fresh} />
+      )}
       {/* The plain ring's edge, through the middle of its letters. */}
       <circle cx={CENTER} cy={CENTER} r={OUTER_RADIUS} className="fill-none stroke-gray-12" {...HAIRLINE} />
 
@@ -611,10 +778,25 @@ function CaesarWheel({
           it, so the line runs over the chips between and under the pair. */}
       <line x1={CENTER} y1={CENTER} x2={hand.x} y2={hand.y} className="stroke-gray-12" {...HAIRLINE} />
       <circle cx={hand.x} cy={hand.y} r={0.6} className="fill-gray-12" />
-      <motion.line x1={pairStartX} y1={pairStartY} x2={pairEndX} y2={pairEndY} className="stroke-gray-12" {...HAIRLINE} />
+      {showLetterPair && (
+        <motion.line x1={pairStartX} y1={pairStartY} x2={pairEndX} y2={pairEndY} className="stroke-gray-12" {...HAIRLINE} />
+      )}
       {/* The pivot: a ringed dot. */}
       <circle cx={CENTER} cy={CENTER} r={1.4} className="fill-surface stroke-gray-12" {...HAIRLINE} />
       <circle cx={CENTER} cy={CENTER} r={0.5} className="fill-gray-12" />
+      {/* Keyed so the plain dots mount afresh, and fill, on the way into step 0. */}
+      {restingPairs && (
+        <RestingPairs
+          key={playStep === -1 ? "fill" : "read"}
+          text={restingPairs}
+          read={read}
+          fresh={fresh}
+          repeat={repeat}
+          step={playStep}
+          fill={playStep === -1}
+          angle={letterAngle}
+        />
+      )}
       {showLetterPair && (
         <>
           <PointedSymbol char={letterIndex >= 0 ? ALPHABET[letterIndex] : "A"} pointer={pointer} radius={OUTER_RADIUS} dotRadius={3.8} fontSize={4} />
@@ -633,6 +815,9 @@ function usePlayback(
   plainText: string,
   playIndex: number | null,
   setPlayIndex: (index: number | null) => void,
+  /** How long to stay before the first character. */
+  introMs = 0,
+  stepMs = PLAY_STEP_MS,
 ) {
   useEffect(() => {
     if (playIndex === null) return;
@@ -640,10 +825,10 @@ function usePlayback(
     while (next < plainText.length && !ALPHABET.includes(plainText[next])) next++;
     const timeout = setTimeout(
       () => setPlayIndex(next < plainText.length ? next : null),
-      playIndex < 0 ? 0 : PLAY_STEP_MS,
+      playIndex < 0 ? introMs : stepMs,
     );
     return () => clearTimeout(timeout);
-  }, [playIndex, plainText, setPlayIndex]);
+  }, [playIndex, plainText, setPlayIndex, introMs, stepMs]);
 }
 
 /**
@@ -704,7 +889,11 @@ function useGridLayout(visual: React.RefObject<HTMLElement | null>) {
   return { offset, gap };
 }
 
-export function CaesarCipher() {
+/**
+ * The cipher's arguments as the active section has them, with setters that work
+ * backwards to whatever each one comes from.
+ */
+function useCipherArgs() {
   // The first section encrypts the message; the next one shows the receiver
   // shifting the encrypted message back.
   const { activeSection } = useScroller();
@@ -712,7 +901,40 @@ export function CaesarCipher() {
   // The third section: a message with an unknown key, to try them all on.
   const breaking = activeSection >= 2;
   const [mystery, setMystery] = useAtom(mysteryAtom);
-  const guess = useAtomValue(guessAtom);
+  const [guess, setGuess] = useAtom(guessAtom);
+  const [rawMessage, setMessage] = useAtom(messageAtom);
+  const message = rawMessage.toUpperCase();
+  const [encryptShift, setEncryptShift] = useAtom(shiftAtom);
+  const [decryptShift, setDecryptShift] = useAtom(decryptShiftAtom);
+  // What goes into the wheel, and how far the wheel is turned.
+  const input = breaking
+    ? encrypt(mystery.message, mystery.key)
+    : decrypting
+      ? encrypt(message, encryptShift)
+      : message;
+  const shift = breaking ? -guess : decrypting ? decryptShift : encryptShift;
+
+  const setInput = (next: string) => {
+    if (breaking) {
+      setMystery({ ...mystery, message: encrypt(next, -mystery.key), picked: true });
+    } else {
+      setMessage(decrypting ? encrypt(next, -encryptShift) : next);
+    }
+  };
+  const setShift = (next: number) => {
+    if (breaking) setGuess(-next);
+    else if (decrypting) setDecryptShift(next);
+    else setEncryptShift(next);
+  };
+  // Encrypting shifts forwards; the receiver and the attacker shift back.
+  const [minShift, maxShift] = decrypting || breaking ? [-MAX_SHIFT, 0] : [0, MAX_SHIFT];
+
+  return { decrypting, breaking, input, shift, setInput, setShift, minShift, maxShift, encryptShift, decryptShift, mystery };
+}
+
+export function CaesarCipher() {
+  const { decrypting, breaking, input: plainText, shift, encryptShift, decryptShift, mystery } = useCipherArgs();
+  const setMystery = useSetAtom(mysteryAtom);
   useEffect(() => {
     setMystery((current) =>
       current.picked
@@ -720,28 +942,24 @@ export function CaesarCipher() {
         : { ...MYSTERIES[Math.floor(Math.random() * MYSTERIES.length)], picked: true },
     );
   }, [setMystery]);
-  const message = useAtomValue(messageAtom).toUpperCase();
-  const encryptShift = useAtomValue(shiftAtom);
-  const decryptShift = useAtomValue(decryptShiftAtom);
-  // What goes into the wheel, and how far the wheel is turned.
-  const plainText = breaking
-    ? encrypt(mystery.message, mystery.key)
-    : decrypting
-      ? encrypt(message, encryptShift)
-      : message;
-  const shift = breaking ? -guess : decrypting ? decryptShift : encryptShift;
   const cipherText = encrypt(plainText, shift);
   // The receiver has found the shift that undoes the sender's.
   const solved = breaking
-    ? isUndone(mystery.key, -guess)
+    ? isUndone(mystery.key, shift)
     : decrypting && isUndone(encryptShift, decryptShift);
 
   // The message character being hovered or focused, if any. The wheel points
-  // at its pair; otherwise it rests on A.
+  // at its pair; otherwise no pair is picked out.
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [playIndex, setPlayIndex] = useAtom(playIndexAtom);
-  usePlayback(plainText, playIndex, setPlayIndex);
+  const [held, setHeld] = useAtom(playHeldAtom);
+  const fillSeconds = (lettersOf(plainText).length - 1) * FILL_STAGGER + FILL_DURATION;
+  usePlayback(plainText, held ? null : playIndex, setPlayIndex, (fillSeconds + DRAW_PAUSE) * 1000, CAESAR_STEP_MS);
   const playing = playIndex !== null;
+  // Stopping, however it happens, lets the next playback run.
+  useEffect(() => {
+    if (!playing) setHeld(false);
+  }, [playing, setHeld]);
   // While playing, the wheel follows the playback rather than the mouse.
   const activeIndex = playing ? (playIndex >= 0 ? playIndex : null) : hoverIndex;
 
@@ -762,6 +980,7 @@ export function CaesarCipher() {
       {/* The message above the wheel: each character over what it becomes. */}
       <PairRow
         fade={false}
+        shift={shift}
         plainText={plainText}
         cipherText={cipherText}
         activeIndex={activeIndex}
@@ -772,9 +991,10 @@ export function CaesarCipher() {
 
       <CaesarWheel
         shift={shift}
-        animatePointer={playing}
-        activeChar={activeIndex === null ? undefined : plainText[activeIndex]}
-        activeCipherChar={activeIndex === null ? undefined : cipherText[activeIndex]}
+        restingText={plainText}
+        playStep={playIndex ?? undefined}
+        activeChar={playing || activeIndex === null ? undefined : plainText[activeIndex]}
+        activeCipherChar={playing || activeIndex === null ? undefined : cipherText[activeIndex]}
       />
     </div>
   );
@@ -784,19 +1004,36 @@ const LETTER_SLIDE_MS = 200;
 
 /**
  * A letter that, when it changes, slides out to the left as the new one slides
- * in from the right. If it changes again before the slide is over, as when
+ * in from the right. Given a `shift`, it only slides when that changes too:
+ * filling an empty spot during playback scales the letter in, and any other
+ * change swaps it straight. If it changes again before the slide is over, as when
  * dragging the slider quickly, it swaps straight to the new letter instead.
  * There are only ever two elements, so slides never pile up.
  */
-function SlidingLetter({ letter }: { letter: string | null }) {
+function SlidingLetter({
+  letter,
+  shift,
+  playing = false,
+  delay = 0,
+}: {
+  letter: string | null;
+  shift?: number;
+  playing?: boolean;
+  /** Seconds to hold back scaling in. */
+  delay?: number;
+}) {
   const incoming = useRef<HTMLSpanElement>(null);
   const outgoing = useRef<HTMLSpanElement>(null);
   const shown = useRef(letter);
+  const shownShift = useRef(shift);
   const changedAt = useRef(Number.NEGATIVE_INFINITY);
   const slides = useRef<Animation[]>([]);
 
   useLayoutEffect(() => {
     const previous = shown.current;
+    const shifted = shift === undefined || shift !== shownShift.current;
+    // Noted even if this letter stays, as a space does.
+    shownShift.current = shift;
     if (previous === letter || !incoming.current || !outgoing.current) return;
     const now = performance.now();
     const rapid = now - changedAt.current < LETTER_SLIDE_MS;
@@ -808,6 +1045,20 @@ function SlidingLetter({ letter }: { letter: string | null }) {
     if (rapid) return;
 
     const timing = { duration: LETTER_SLIDE_MS, easing: "ease-out" };
+    if (shift !== undefined && playing && previous === null) {
+      slides.current = [
+        incoming.current.animate(
+          [
+            { transform: "scale(0)", opacity: 0 },
+            { transform: "scale(1)", opacity: 1 },
+          ],
+          // Filled backwards, so the letter stays unseen through the delay.
+          { ...timing, delay: delay * 1000, fill: "backwards" },
+        ),
+      ];
+      return;
+    }
+    if (!shifted) return;
     outgoing.current.textContent = previous;
     slides.current = [
       outgoing.current.animate(
@@ -825,7 +1076,7 @@ function SlidingLetter({ letter }: { letter: string | null }) {
         timing,
       ),
     ];
-  }, [letter]);
+  }, [letter, shift, playing, delay]);
 
   return (
     <>
@@ -851,6 +1102,7 @@ function PairRow({
   keyText,
   encodedUpTo,
   fade = true,
+  shift,
 }: {
   plainText: string;
   cipherText: string;
@@ -863,6 +1115,8 @@ function PairRow({
   encodedUpTo?: number;
   /** Fade every other pair while one is active. */
   fade?: boolean;
+  /** The one shift for every character, if so: only changing it slides letters. */
+  shift?: number;
 }) {
   const faded = fade && activeIndex !== null;
   // Moving between pairs keeps the pointer on the last one; it goes back to
@@ -930,7 +1184,14 @@ function PairRow({
                             : "bg-surface inset-ring inset-ring-gray-12"
                   }`}
                 >
-                  <SlidingLetter letter={encoded ? cipherText[index] : null} />
+                  <SlidingLetter
+                    letter={encoded ? cipherText[index] : null}
+                    shift={shift}
+                    playing={encodedUpTo !== undefined}
+                    // A letter read for the first time waits for its line to
+                    // be drawn on the wheel.
+                    delay={index === encodedUpTo && plainText.indexOf(char) === index ? DRAW_DURATION : 0}
+                  />
                 </span>
               </span>
             );
@@ -962,6 +1223,89 @@ export function CaesarControls() {
     </div>
   );
 }
+
+/**
+ * Puts the wheel in any state: the cipher's arguments, and either at rest or
+ * held on one step of the animation.
+ */
+function DevControls() {
+  const { input, shift, setInput, setShift, minShift, maxShift } = useCipherArgs();
+  const [playIndex, setPlayIndex] = useAtom(playIndexAtom);
+  const setHeld = useSetAtom(playHeldAtom);
+  const animating = playIndex !== null;
+
+  // The playback's steps: just before the first letter, then each letter.
+  const stepsOf = (text: string) => [
+    -1,
+    ...[...text.toUpperCase()].flatMap((char, index) => (ALPHABET.includes(char) ? [index] : [])),
+  ];
+  const steps = stepsOf(input);
+  const step = animating ? Math.max(steps.indexOf(playIndex), 0) : 0;
+  const hold = (next: number, within = steps) => {
+    setHeld(true);
+    setPlayIndex(within[Math.max(0, Math.min(next, within.length - 1))]);
+  };
+
+  const field = "h-7 rounded border border-gray-7 bg-surface px-2 text-gray-12 disabled:text-gray-9";
+
+  return (
+    <div className="flex flex-wrap items-end justify-center gap-3 rounded-lg bg-gray-2 p-3 font-mono text-xs text-gray-11 shadow-lg ring ring-border">
+      <label className="grid gap-1">
+        input
+        <input
+          className={`${field} w-44`}
+          value={input}
+          onChange={(event) => {
+            const next = event.target.value.toUpperCase();
+            setInput(next);
+            // Stay on the same step of the new text.
+            if (animating) hold(step, stepsOf(next));
+          }}
+        />
+      </label>
+      <label className="grid gap-1">
+        shift
+        <input
+          type="number"
+          className={`${field} w-16`}
+          min={minShift}
+          max={maxShift}
+          value={shift}
+          onChange={(event) => setShift(Math.max(minShift, Math.min(Math.round(Number(event.target.value)), maxShift)))}
+        />
+      </label>
+      <label className="grid gap-1">
+        state
+        <select
+          className={field}
+          value={animating ? "animating" : "rest"}
+          onChange={(event) => {
+            if (event.target.value === "animating") hold(0);
+            else setPlayIndex(null);
+          }}
+        >
+          <option value="rest">rest</option>
+          <option value="animating">animating</option>
+        </select>
+      </label>
+      {animating && (
+        <label className="grid gap-1">
+          step {step}/{steps.length - 1}
+          <input
+            type="range"
+            className="h-7 w-32"
+            min={0}
+            max={steps.length - 1}
+            value={step}
+            onChange={(event) => hold(Number(event.target.value))}
+          />
+        </label>
+      )}
+    </div>
+  );
+}
+
+export const CaesarDevToolbar = import.meta.env.DEV ? DevControls : () => null;
 
 /** The receiver's controls: the same shift, run backwards to undo it. */
 export function CaesarDecryptControls() {

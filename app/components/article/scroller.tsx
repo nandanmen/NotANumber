@@ -60,6 +60,8 @@ export const ScrollerLayoutContext = createContext<"card" | "inset">("card");
 type ScrollerProps = {
   children: ReactNode;
   figure: ReactNode;
+  /** Controls for putting the figure in any of its states. Dev only. */
+  devToolbar?: ReactNode;
 };
 
 // Matches Tailwind's `lg` breakpoint, where the figure sits beside the text.
@@ -193,10 +195,40 @@ export function useScrollerEvent(listener: ScrollerEventListener) {
 }
 
 /**
+ * Floats a figure's dev toolbar at the bottom of the screen while its Scroller
+ * crosses the middle of it, so only one shows at a time.
+ */
+function DevToolbar({ children }: { children: ReactNode }) {
+  const marker = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const scroller = marker.current?.parentElement;
+    if (!scroller) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setVisible(entry.isIntersecting),
+      { rootMargin: "-50% 0px" },
+    );
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    // Takes no room in the Scroller's grid: hidden, or fixed to the screen.
+    <div
+      ref={marker}
+      className={visible ? "fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-max max-w-[calc(100vw-2rem)]" : "hidden"}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
  * Presents MDX sections beside a sticky figure. Horizontal rules in children
  * delimit sections, so MDX's `---` syntax can be used as the separator.
  */
-export function Scroller({ children, figure }: ScrollerProps) {
+export function Scroller({ children, figure, devToolbar }: ScrollerProps) {
   const inset = useContext(ScrollerLayoutContext) === "inset";
   const sections = useMemo(() => splitSections(children), [children]);
   const sectionElements = useRef<Array<HTMLElement | null>>([]);
@@ -306,6 +338,7 @@ export function Scroller({ children, figure }: ScrollerProps) {
           </div>
         </figure>
         {!inset && <PaperGutter />}
+        {import.meta.env.DEV && devToolbar && <DevToolbar>{devToolbar}</DevToolbar>}
       </div>
     </ScrollerContext>
   );
