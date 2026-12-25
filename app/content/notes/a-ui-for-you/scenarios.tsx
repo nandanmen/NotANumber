@@ -3,28 +3,30 @@ import { cn } from "~/lib/cn";
 import { Paper } from "~/routes/n/paper";
 
 /*
-  A pair of small mock UIs for each scenario in the post. On the left, the chat
-  version: the user has to work out what to ask. On the right, the proactive
-  one: what the app knows, and the likely next actions as buttons. They're
-  pictures of interfaces, so everything inside is inert and described by its
-  label.
+  A pair of small mock UIs for each example in the post. On the left, usually
+  the chat version: the user has to work out what to ask. On the right, the
+  proactive one: what the app knows, and the likely next actions as buttons.
+  They're pictures of interfaces, so everything inside is inert and described by
+  its label.
 */
 
 function Mock({
   label,
-  chat,
+  leftTitle = "Chat",
+  left,
   children,
 }: {
   label: string;
-  chat: ReactNode;
+  leftTitle?: string;
+  left: ReactNode;
   children: ReactNode;
 }) {
   return (
-    // Pulled out over the list's indent: to the screen's edges on phones, and
-    // past the text on both sides where there's room.
+    // Bleeds past the text on both sides where there's room, and to the
+    // screen's edges on phones. Inside a list, it's also pulled over the indent.
     <figure
       aria-label={label}
-      className="mt-6 mb-8 -ml-6 max-sm:-ml-11 max-sm:-mr-5 md:-mr-9 md:-ml-15 xl:-mr-41 xl:-ml-47"
+      className="[--bleed:0rem] max-sm:[--bleed:1.25rem] md:[--bleed:2.25rem] xl:[--bleed:10.25rem] [--indent:0rem] [li>&]:[--indent:1.5rem] mr-[calc(-1*var(--bleed))] ml-[calc(-1*var(--bleed)-var(--indent))] [li>&]:mt-6 [li>&]:mb-8"
     >
       <Paper>
         {/* Runs the whole height of the paper, like the hole margins' edges. */}
@@ -36,7 +38,7 @@ function Mock({
           inert
           className="grid select-none gap-8 text-sm leading-normal max-md:mx-auto max-md:max-w-md md:grid-cols-2 xl:gap-x-16"
         >
-          <Column title="Chat">{chat}</Column>
+          <Column title={leftTitle}>{left}</Column>
           <Column title="Proactive">{children}</Column>
         </div>
       </Paper>
@@ -143,7 +145,7 @@ export function FailedDeploy() {
   return (
     <Mock
       label="Two versions of a failed deploy. Chat: the user asks why the build failed and is told how to add the missing secret. Proactive: the deploy log ends in the missing STRIPE_KEY, with a button to set it."
-      chat={
+      left={
         <Chat
           question="Why did my build fail?"
           answer="Your build failed because STRIPE_KEY isn’t defined. To fix it, go to Settings, then Secrets, add the key and redeploy."
@@ -177,11 +179,65 @@ const CHART = { width: 400, height: 100 };
 const chartX = (index: number) => (index / (LATENCY.length - 1)) * CHART.width;
 const chartY = (ms: number) => CHART.height - (ms / 2200) * CHART.height;
 
+/** The labels are HTML so they keep their size when the chart shrinks. */
+function LatencyChart({ className }: { className?: string }) {
+  return (
+    <div className={className}>
+      <div className="relative">
+        <svg
+          viewBox={`0 0 ${CHART.width} ${CHART.height}`}
+          className="w-full overflow-visible"
+          aria-hidden="true"
+        >
+          <line
+            x2={CHART.width}
+            y1={CHART.height}
+            y2={CHART.height}
+            className="stroke-gray-6"
+          />
+          <line
+            x1={chartX(DEPLOYED_AT)}
+            x2={chartX(DEPLOYED_AT)}
+            y2={CHART.height}
+            className="stroke-gray-8"
+            strokeDasharray="3 3"
+          />
+          <polyline
+            points={LATENCY.map((ms, i) => `${chartX(i)},${chartY(ms)}`).join(" ")}
+            fill="none"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="stroke-blue-9"
+          />
+          <circle
+            cx={CHART.width}
+            cy={chartY(LATENCY[LATENCY.length - 1])}
+            r="5"
+            strokeWidth="2"
+            className="fill-blue-9 stroke-white"
+          />
+        </svg>
+        <p
+          className="absolute top-0 pr-2 text-xs text-gray-11"
+          style={{ right: `${100 - (chartX(DEPLOYED_AT) / CHART.width) * 100}%` }}
+        >
+          v124 deployed
+        </p>
+      </div>
+      <div className="mt-1 flex justify-between text-xs text-gray-11">
+        <span>1 hour ago</span>
+        <span>Now</span>
+      </div>
+    </div>
+  );
+}
+
 export function LatencySpike() {
   return (
     <Mock
       label="Two versions of a latency spike. Chat: the user asks why latency is spiking and gets an explanation. Proactive: a chart spikes right after v124 was deployed, with buttons to roll back to v123 or open a PR that fixes the leaky connections."
-      chat={
+      left={
         <Chat
           question="Why is my latency spiking?"
           answer="Latency started climbing after v124 was deployed. That version opens database connections without closing them, so requests are waiting for a free one. You could roll back, or close each connection once its query finishes."
@@ -194,53 +250,7 @@ export function LatencySpike() {
       <div className="px-4 py-4">
         <p className="text-2xl font-medium tabular-nums">1,840 ms</p>
         <p className="text-gray-11">Usually around 420 ms</p>
-        {/* The labels are HTML so they keep their size when the chart shrinks. */}
-        <div className="relative mt-3">
-          <svg
-            viewBox={`0 0 ${CHART.width} ${CHART.height}`}
-            className="w-full overflow-visible"
-            aria-hidden="true"
-          >
-            <line
-              x2={CHART.width}
-              y1={CHART.height}
-              y2={CHART.height}
-              className="stroke-gray-6"
-            />
-            <line
-              x1={chartX(DEPLOYED_AT)}
-              x2={chartX(DEPLOYED_AT)}
-              y2={CHART.height}
-              className="stroke-gray-8"
-              strokeDasharray="3 3"
-            />
-            <polyline
-              points={LATENCY.map((ms, i) => `${chartX(i)},${chartY(ms)}`).join(" ")}
-              fill="none"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="stroke-blue-9"
-            />
-            <circle
-              cx={CHART.width}
-              cy={chartY(LATENCY[LATENCY.length - 1])}
-              r="5"
-              strokeWidth="2"
-              className="fill-blue-9 stroke-white"
-            />
-          </svg>
-          <p
-            className="absolute top-0 pr-2 text-xs text-gray-11"
-            style={{ right: `${100 - (chartX(DEPLOYED_AT) / CHART.width) * 100}%` }}
-          >
-            v124 deployed
-          </p>
-        </div>
-        <div className="mt-1 flex justify-between text-xs text-gray-11">
-          <span>1 hour ago</span>
-          <span>Now</span>
-        </div>
+        <LatencyChart className="mt-3" />
         <p className="mt-3">v124 opens database connections without closing them.</p>
       </div>
       <Actions>
@@ -255,7 +265,7 @@ export function HighBill() {
   return (
     <Mock
       label="Two versions of a high bill. Chat: the user asks why the bill went up and is told about unused previews. Proactive: an email says this month's bill is $120, 200% over the $40 average, with a button to turn off the 20 unused previews behind it."
-      chat={
+      left={
         <Chat
           question="Why did my bill go up?"
           answer="Your bill is $80 higher than usual because 20 previews were left running. You can turn off the ones you don’t need from the Previews page."
@@ -304,7 +314,7 @@ export function NewDatabase() {
   return (
     <Mock
       label="Two versions of an application's page after creating a database. Chat: the user asks how to connect it and gets instructions. Proactive: the page shows the new database isn't connected yet, with a button to connect it."
-      chat={
+      left={
         <Chat
           question="How do I connect my new database to my app?"
           answer="Copy the connection string from your database’s page, add it to your app as DATABASE_URL, then redeploy."
@@ -330,7 +340,7 @@ export function RiskyMigration() {
   return (
     <Mock
       label="Two versions of a risky migration. Chat: an empty chat, since the user doesn’t know there’s anything to ask. Proactive: a warning that the API still reads from the carts table being dropped, with buttons to open a PR that stops the reads or to deploy anyway."
-      chat={<Chat />}
+      left={<Chat />}
     >
       <Header title="Deploy migration">
         <Status tone="yellow">Still in use</Status>
@@ -346,6 +356,73 @@ export function RiskyMigration() {
         <Action primary>Make a PR to the API to stop reading from the table</Action>
         <Action>Deploy anyway</Action>
       </Actions>
+    </Mock>
+  );
+}
+
+function HomeHeader() {
+  return (
+    <Header title="Home">
+      <span className="size-6 rounded-full bg-gray-5" />
+    </Header>
+  );
+}
+
+const RECENT = [
+  { name: "storefront", kind: "Application", edited: "2h ago" },
+  { name: "orders-db", kind: "Database", edited: "5h ago" },
+  { name: "api", kind: "Application", edited: "Yesterday" },
+  { name: "product-images", kind: "Bucket", edited: "Monday" },
+  { name: "emails", kind: "Queue", edited: "Last week" },
+];
+
+function RecentResources({ count = RECENT.length }: { count?: number }) {
+  return (
+    <div className="px-4 py-4">
+      <p className="text-gray-11">Recent</p>
+      <ul className="mt-1 divide-y divide-black/10">
+        {RECENT.slice(0, count).map(({ name, kind, edited }) => (
+          <li key={name} className="flex items-center justify-between gap-4 py-2.5">
+            <div className="min-w-0">
+              <p className="truncate font-medium">{name}</p>
+              <p className="text-gray-11">{kind}</p>
+            </div>
+            <p className="shrink-0 text-gray-11">{edited}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function Homepage() {
+  return (
+    <Mock
+      label="Two versions of a homepage. Static: a list of recently edited resources. Proactive: a warning that the API's latency is spiking takes over the top of the page, with a chart and buttons to roll back to v123 or open a PR that fixes the leaky connections, and the recent resources are cut down to two below it."
+      leftTitle="Static"
+      left={
+        <>
+          <HomeHeader />
+          <RecentResources />
+        </>
+      }
+    >
+      <HomeHeader />
+      <div className="border-b border-black/10 px-4 py-4">
+        <div className="flex items-start justify-between gap-4">
+          <p className="text-base font-medium">Your API is slowing down</p>
+          <Status tone="red">Spiking</Status>
+        </div>
+        <p className="mt-1 text-gray-11">
+          Requests take 1,840 ms, up from 420 ms, since v124 started leaking connections.
+        </p>
+        <LatencyChart className="mt-4" />
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Action primary>Roll back to v123</Action>
+          <Action>PR a fix to stop leaky connections</Action>
+        </div>
+      </div>
+      <RecentResources count={2} />
     </Mock>
   );
 }
