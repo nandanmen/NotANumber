@@ -1,10 +1,9 @@
 import "~/app.css";
-import type { ComponentProps, ComponentPropsWithoutRef, ReactNode } from "react";
+import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { type Metadata, toMeta } from "~/lib/meta";
 import { Button } from "~/components/article/button";
 import { Icon } from "~/components/article/icon";
 import { ScrollerButton } from "~/components/article/scroller-button";
-import { Scroller } from "~/components/article/scroller";
 import { Steps } from "~/components/article/steps";
 import { Toolbar } from "~/components/article/toolbar";
 import { CodeBlock } from "../internet/code-block";
@@ -12,7 +11,11 @@ import { Navbar } from "../(main)/(article-grid)/nav";
 import { Provider } from "jotai";
 import EncryptionContent from "./page.mdx";
 import { slugify } from "./components/table-of-contents";
-import { Introduction, Paper } from "./components/paper";
+import {
+  Introduction,
+  PaperScroller,
+  ScrollerGroup,
+} from "./components/paper";
 
 /** The plain text of a heading's children, for its id. */
 const textOf = (node: ReactNode): string =>
@@ -58,12 +61,8 @@ const components = {
   Introduction,
   Button,
   Icon,
-  // Each Scroller lies on its own sheet of paper.
-  Scroller: (props: ComponentProps<typeof Scroller>) => (
-    <Paper>
-      <Scroller {...props} />
-    </Paper>
-  ),
+  Scroller: PaperScroller,
+  ScrollerGroup,
   ScrollerButton,
   Steps,
   Toolbar,

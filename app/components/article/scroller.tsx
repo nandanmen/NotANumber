@@ -34,6 +34,9 @@ type AvailableEvents = { index: number; types: string[] } | null;
 
 type FigureState = {
   activeSection: number;
+  // Whether the text has got as far as the first section. Always true on small
+  // screens.
+  reached: boolean;
   // Which of its section's small-screen copies this figure is, in order. A
   // section with several controls shows a copy next to each, and later copies
   // can start from where the earlier ones leave off. The sticky figure is 0.
@@ -74,7 +77,7 @@ function subscribeToWide(onChange: () => void) {
 }
 
 /** Whether the Scroller shows one sticky figure beside the text, rather than a figure per section. */
-function useIsWide() {
+export function useIsWide() {
   return useSyncExternalStore(
     subscribeToWide,
     () => window.matchMedia(WIDE_QUERY).matches,
@@ -234,6 +237,7 @@ export function Scroller({ children, figure, devToolbar }: ScrollerProps) {
   const sectionElements = useRef<Array<HTMLElement | null>>([]);
 
   const [activeSection, setActiveSection] = useState(0);
+  const [reached, setReached] = useState(false);
   const [availableEvents, setAvailableEvents] = useState<AvailableEvents>(null);
   const listenersRef = useRef(new Set<ScrollerEventListener>());
 
@@ -253,6 +257,8 @@ export function Scroller({ children, figure, devToolbar }: ScrollerProps) {
       }
 
       setActiveSection(nextActiveSection);
+      const first = sectionElements.current[0];
+      setReached(!!first && first.getBoundingClientRect().top <= activationLine);
     };
 
     const requestUpdate = () => {
@@ -275,6 +281,7 @@ export function Scroller({ children, figure, devToolbar }: ScrollerProps) {
     <ScrollerContext
       value={{
         activeSection,
+        reached,
         slot: 0,
         listeners: listenersRef.current,
         availableEvents,
@@ -413,6 +420,7 @@ function InlineFigure({
   const state = useMemo(
     () => ({
       activeSection: index,
+      reached: true,
       slot,
       listeners,
       availableEvents,

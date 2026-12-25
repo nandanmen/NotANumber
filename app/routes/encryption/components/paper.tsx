@@ -1,5 +1,17 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { ScrollerLayoutContext } from "~/components/article/scroller";
+import {
+  Children,
+  type ComponentProps,
+  createContext,
+  Fragment,
+  type ReactNode,
+  useContext,
+  useLayoutEffect,
+  useRef,
+} from "react";
+import {
+  Scroller,
+  ScrollerLayoutContext,
+} from "~/components/article/scroller";
 import { cn } from "~/lib/cn";
 import { TableOfContents } from "./table-of-contents";
 
@@ -98,7 +110,8 @@ export function Paper({ children }: { children: ReactNode }) {
       data-full-width
       data-paper
       className={cn(
-        "relative isolate col-span-full grid grid-cols-subgrid my-6 lg:my-10",
+        // No row gap, so a group's Scrollers and dividers meet.
+        "relative isolate col-span-full grid grid-cols-subgrid gap-y-0 my-6 lg:my-10",
         // Sheets one after another sit 8px apart: no margin between them,
         // and the second pulled up over 16px of the article's 24px row gap.
         "lg:[&:has(+[data-paper])]:mb-0 lg:[[data-paper]+&]:-mt-4",
@@ -120,5 +133,67 @@ export function Paper({ children }: { children: ReactNode }) {
       />
       <ScrollerLayoutContext value="inset">{children}</ScrollerLayoutContext>
     </div>
+  );
+}
+
+/** Whether the surrounding sheet is a ScrollerGroup's. */
+const GroupContext = createContext(false);
+
+/** A Scroller on its own sheet of paper, or on its group's. */
+export function PaperScroller(props: ComponentProps<typeof Scroller>) {
+  const grouped = useContext(GroupContext);
+  const scroller = <Scroller {...props} />;
+  return grouped ? scroller : <Paper>{scroller}</Paper>;
+}
+
+/**
+ * The line between a group's Scrollers. On large screens it stops at the
+ * figures' grid, and lies halfway between two of its lines, and two holes.
+ */
+function GroupDivider() {
+  const ref = useRef<HTMLHRElement>(null);
+
+  // Space the line down to a whole number of rows below the Scroller above.
+  // It takes no height itself, so the next Scroller starts on a row too.
+  useLayoutEffect(() => {
+    const divider = ref.current;
+    const above = divider?.previousElementSibling;
+    if (!divider || !above) return;
+    const observer = new ResizeObserver(() => {
+      const height = above.getBoundingClientRect().height;
+      const rounded = Math.ceil(height / GRID_SIZE) * GRID_SIZE;
+      divider.style.setProperty("--divider-fill", `${rounded - height}px`);
+    });
+    observer.observe(above);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <hr
+      ref={ref}
+      className="col-span-full w-full h-px border-0 bg-border max-lg:my-12 lg:col-[1/4] lg:-mb-px lg:mt-(--divider-fill,0px)"
+    />
+  );
+}
+
+/**
+ * Scrollers sharing one sheet of paper, each with its own figure, with a solid
+ * line between them where separate sheets would have a gap.
+ */
+export function ScrollerGroup({ children }: { children: ReactNode }) {
+  return (
+    <Paper>
+      <GroupContext value>
+        {Children.toArray(children).map((child, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the Scrollers never reorder
+          <Fragment key={index}>
+            {index > 0 && (
+              <GroupDivider />
+            )}
+            {child}
+          </Fragment>
+        ))}
+      </GroupContext>
+    </Paper>
   );
 }

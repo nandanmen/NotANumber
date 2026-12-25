@@ -29,6 +29,7 @@ import { CropButton } from "~/components/article/crop-button";
 import {
   type FigurePlacement,
   useIsSectionActive,
+  useIsWide,
   useScroller,
 } from "~/components/article/scroller";
 import { playLockTicks } from "./lock-tick";
@@ -1976,25 +1977,31 @@ function useSnapToGrid(ref: React.RefObject<HTMLElement | null>) {
 
 /**
  * The one-time pad: a letter on a sheet of paper, and below it a see-through
- * sheet with a random shift for each letter, just below its place. Coming into
- * view, the second is laid over the first, a little askew. Each letter moves on by
+ * sheet with a random shift for each letter, just below its place. When the
+ * text beside it arrives (on small screens, when it comes into view), the second
+ * is laid over the first, a little askew. Each letter moves on by
  * its shift as the pad covers it. The pad can be dragged up and down, and stays
  * where it's left.
  */
 export function OneTimePad() {
   const pad = useAtomValue(padAtom);
   const figure = useRef<HTMLDivElement>(null);
-  const inView = useInView(figure, { amount: 0.6 });
+  // Beside the text, it goes by where the text is, as long as any of it shows.
+  const { reached } = useScroller();
+  const isWide = useIsWide();
+  const partlyInView = useInView(figure);
+  const mostlyInView = useInView(figure, { amount: 0.6 });
+  const shown = isWide ? reached && partlyInView : mostlyInView;
   const offset = useSnapToGrid(figure);
   const [held, setHeld] = useAtom(heldPadAtom);
   // Leaving lets go of the pad, so it plays again on the way back.
   useEffect(() => {
-    if (!inView) setHeld(null);
+    if (!shown) setHeld(null);
     return () => setHeld(null);
-  }, [inView, setHeld]);
-  const target = held ? (held.state === "idle" ? PAD_DROP : held.y) : inView ? 0 : PAD_DROP;
+  }, [shown, setHeld]);
+  const target = held ? (held.state === "idle" ? PAD_DROP : held.y) : shown ? 0 : PAD_DROP;
   const slide = held?.slide ?? true;
-  const wait = !held && inView ? PAD_WAIT : 0;
+  const wait = !held && shown ? PAD_WAIT : 0;
 
   // How far down from covering the page the pad is.
   const y = useMotionValue(PAD_DROP);
@@ -2123,9 +2130,6 @@ OneTimePadControls.figurePlacement = "after" satisfies FigurePlacement;
 /** Slides the pad between its two states, or holds it partway over the letter. */
 function PadDevControls() {
   const [held, setHeld] = useAtom(heldPadAtom);
-  const inSection = useScroller().activeSection === PAD_SECTION;
-  if (!inSection) return null;
-
   const { state, y } = held ?? { state: "overlaid", y: 0 };
   const setY = (next: number) =>
     setHeld({ state: "overlaid", y: padWithin(next), slide: false });
@@ -2171,14 +2175,4 @@ function PadDevControls() {
   );
 }
 
-export const StrongerCiphersDevToolbar = import.meta.env.DEV ? PadDevControls : () => null;
-
-// The section of the stronger ciphers that the one-time pad is in.
-const PAD_SECTION = 1;
-
-/** The figure for the stronger ciphers: a substitution, a one-time pad, then Vigenère. */
-export function StrongerCiphers() {
-  const { activeSection } = useScroller();
-  if (activeSection === 0) return <SubstitutionCipher />;
-  return activeSection === PAD_SECTION ? <OneTimePad /> : <VigenereCipher />;
-}
+export const OneTimePadDevToolbar = import.meta.env.DEV ? PadDevControls : () => null;

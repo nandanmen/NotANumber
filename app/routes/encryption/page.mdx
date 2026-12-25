@@ -6,8 +6,10 @@ import {
   CaesarDevToolbar,
   SubstitutionControls,
   OneTimePadControls,
-  StrongerCiphers,
-  StrongerCiphersDevToolbar,
+  SubstitutionCipher,
+  OneTimePad,
+  OneTimePadDevToolbar,
+  VigenereCipher,
 } from "./components/caesar-cipher";
 import { EncryptedText } from "./components/encrypted-text";
 
@@ -53,7 +55,9 @@ While the Caesar cipher certainly works, it doesn't do a very good job of keepin
 
 </Scroller>
 
-<Scroller figure={<StrongerCiphers />} devToolbar={<StrongerCiphersDevToolbar />}>
+<ScrollerGroup>
+
+<Scroller figure={<SubstitutionCipher />}>
 
 ### Expanding the keys
 
@@ -71,7 +75,9 @@ This doesn't mean the cipher is unbreakable. It has one major flaw: **patterns a
 
 And so on.
 
----
+</Scroller>
+
+<Scroller figure={<OneTimePad />} devToolbar={<OneTimePadDevToolbar />}>
 
 What if, instead of mapping a letter to another letter in the alphabet, we map each letter in the _message_ to a random letter? This removes the pattern altogether: with random assignment, the same letter can be mapped to two different letters.
 
@@ -82,7 +88,13 @@ This approach is called the **one-time pad** and is [mathematically proven to be
 - **The key is now as large as the message itself**. Writing a longer message means creating a longer key.
 - **The key can't be reused**. If the key is reused, an attacker can derive patterns by comparing multiple messages.
 
----
+</Scroller>
+
+</ScrollerGroup>
+
+<Scroller figure={<VigenereCipher />}>
+
+## Generating Keys
 
 ### Hiding patterns
 
@@ -105,5 +117,3 @@ The text is typically much longer than the key itself, in which case the key is 
 **The repeating pattern of the key is the primary flaw in the Vigenère cipher**. We didn't eliminate patterns altogether; we've merely replaced the data's pattern with another. Once the length of the pattern is found, we can decode the message by breaking the Caesar cipher.
 
 </Scroller>
-
-## Generating Keys
