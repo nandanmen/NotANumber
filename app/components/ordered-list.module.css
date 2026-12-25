@@ -19,6 +19,7 @@
   color: var(--color-gray10);
   width: 26px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   flex-shrink: 0;
   position: relative;
 }

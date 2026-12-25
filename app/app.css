@@ -22,7 +22,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("./fonts/sans/regular.woff2") format("woff2");
+  src: url("./fonts/sans-tabular/regular.woff2") format("woff2");
 }
 
 @font-face {
@@ -30,7 +30,7 @@
   font-style: italic;
   font-weight: 400;
   font-display: swap;
-  src: url("./fonts/sans/regular-italic.woff2") format("woff2");
+  src: url("./fonts/sans-tabular/regular-italic.woff2") format("woff2");
 }
 
 @font-face {
@@ -38,7 +38,7 @@
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url("./fonts/sans/medium.woff2") format("woff2");
+  src: url("./fonts/sans-tabular/medium.woff2") format("woff2");
 }
 
 @font-face {
@@ -46,7 +46,7 @@
   font-style: italic;
   font-weight: 500;
   font-display: swap;
-  src: url("./fonts/sans/medium-italic.woff2") format("woff2");
+  src: url("./fonts/sans-tabular/medium-italic.woff2") format("woff2");
 }
 
 @font-face {
@@ -54,7 +54,7 @@
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url("./fonts/sans/semibold.woff2") format("woff2");
+  src: url("./fonts/sans-tabular/semibold.woff2") format("woff2");
 }
 
 @font-face {
@@ -62,7 +62,7 @@
   font-style: italic;
   font-weight: 600;
   font-display: swap;
-  src: url("./fonts/sans/semibold-italic.woff2") format("woff2");
+  src: url("./fonts/sans-tabular/semibold-italic.woff2") format("woff2");
 }
 
 @font-face {
@@ -70,7 +70,7 @@
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url("./fonts/sans/bold.woff2") format("woff2");
+  src: url("./fonts/sans-tabular/bold.woff2") format("woff2");
 }
 
 @font-face {
@@ -78,7 +78,7 @@
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url("./fonts/sans/bold-italic.woff2") format("woff2");
+  src: url("./fonts/sans-tabular/bold-italic.woff2") format("woff2");
 }
 
 @font-face {
