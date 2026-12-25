@@ -105,15 +105,20 @@ Since the one-time pad is unbreakable, our goal with our encryption algorithm is
 
 In the real world, this means we need a way to _generate_ keys every time we want to send a message.
 
+Generating a key means taking a secret key and then _expanding_ it to fit the size of the message. This process needs to both:
+
+1. **Be deterministic**, so that someone _with_ the secret key can read the message;
+2. **Create random keys**, so that someone _without_ the secret key cannot read the message;
+
+This is at odds with each other: how can a method be both deterministic and produce random output? Well it can't—at least, not random in the true sense. It can, however, be random _enough_ that it becomes very difficult to break.
+
 </Scroller>
 
 <Scroller figure={<VigenereCipher />}>
 
-### Hiding patterns
+### Vigenère cipher
 
-The reason the patterns keep sticking is that we're not doing anything to _change_ the original data's pattern: every letter is mapped to another letter, so the frequencies of the letters don't change.
-
-What if the same letter is not _always_ mapped to the same letter? This is the core idea behind the **Vigenère cipher**.
+One of the earliest approaches to key generation is the **Vigenère cipher**.
 
 The cipher works by taking a random string of letters and using that to decide how much each letter should be shifted by.
 
