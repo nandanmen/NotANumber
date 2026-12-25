@@ -829,6 +829,14 @@ function usePlayback(
 }
 
 /**
+ * What `useGridLayout` comes to for a figure at the top of its sheet with a
+ * one-row message, worked out in CSS so it's right before hydration: the wheel
+ * is as wide as the column, up to 500px.
+ */
+const GRID_LAYOUT_DEFAULT =
+  "lg:gap-y-[calc(16px+mod(-1*min(50cqw,250px),32px))] lg:[transform:translateY(-15.5px)]";
+
+/**
  * Lays the Caesar visual onto the paper's grid, for while the sticky figure
  * rests at the top of its sheet: `gap`, between the message and the wheel, puts
  * the message's chips in the grid's cells, and `offset` moves it all so the
@@ -967,6 +975,7 @@ export function CaesarCipher() {
   return (
     <CaesarVisual
       ref={visual}
+      className={GRID_LAYOUT_DEFAULT}
       plainText={plainText}
       shift={shift}
       playIndex={playIndex}
@@ -992,9 +1001,11 @@ export function CaesarVisual({
   activeIndex,
   setActiveIndex,
   solved,
+  className = "",
   style,
 }: {
   ref?: Ref<HTMLDivElement>;
+  className?: string;
   plainText: string;
   shift: number;
   /** Where playback is: -1 before the first character, null when not playing. */
@@ -1009,7 +1020,7 @@ export function CaesarVisual({
   const cipherText = encrypt(plainText, shift);
 
   return (
-    <div ref={ref} className="grid gap-y-8 justify-items-center w-full" style={style}>
+    <div ref={ref} className={`grid gap-y-8 justify-items-center w-full ${className}`} style={style}>
       {/* The message above the wheel: each character over what it becomes. */}
       <PairRow
         fade={false}
@@ -1577,7 +1588,7 @@ export function SubstitutionCipher() {
   return (
     <div
       ref={visual}
-      className="grid gap-y-8 justify-items-center w-full"
+      className={`grid gap-y-8 justify-items-center w-full ${GRID_LAYOUT_DEFAULT}`}
       style={grid.gap === null ? undefined : { rowGap: grid.gap, transform: `translateY(${grid.offset}px)` }}
     >
       {/* The message above the wheel: each character over what it becomes. */}
