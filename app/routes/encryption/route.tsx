@@ -83,7 +83,9 @@ const components = {
     </h3>
   ),
   ol: ({ children }: { children: ReactNode }) => (
-    <ol className="grid list-decimal gap-y-1.5 pl-6 marker:text-gray-9 marker:tabular-nums">
+    // The numbers are drawn rather than left as markers, to start on the text's
+    // left edge.
+    <ol className="grid list-none gap-y-1.5 [&>li]:relative [&>li]:pl-6 [&>li]:before:absolute [&>li]:before:left-0 [&>li]:before:text-gray-9 [&>li]:before:tabular-nums [&>li]:before:content-[counter(list-item)'.']">
       {children}
     </ol>
   ),

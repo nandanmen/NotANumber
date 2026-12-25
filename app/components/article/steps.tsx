@@ -23,7 +23,8 @@ type StepsProps = {
 
 type ElementWithChildren = ReactElement<{ children?: ReactNode }>;
 
-function listItems(children: ReactNode): ReactNode[] {
+/** The contents of each item of the ordered list in `children`. */
+export function listItems(children: ReactNode): ReactNode[] {
   const list = Children.toArray(children).find(isValidElement) as ElementWithChildren | undefined;
   return Children.toArray(list?.props.children)
     .filter((item): item is ElementWithChildren => isValidElement(item))

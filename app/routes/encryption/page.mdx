@@ -10,6 +10,7 @@ import {
   OneTimePad,
   OneTimePadDevToolbar,
   VigenereCipher,
+  VigenereSteps,
 } from "./components/caesar-cipher";
 import { EncryptedText } from "./components/encrypted-text";
 
@@ -118,21 +119,19 @@ This is at odds with each other: how can a method be both deterministic and prod
 
 ### Vigenère cipher
 
-One of the earliest approaches to key generation is the **Vigenère cipher**.
+One of the earliest approaches to key generation is the **Vigenère cipher**. The cipher works by combining a Caesar cipher with a secret key. Each letter of the key determines how far the corresponding letter in the message is shifted by.
 
-The cipher works by taking a random string of letters and using that to decide how much each letter should be shifted by.
+Let's say we want to encrypt the message `SECRET` with the secret key `BRIDGE`. Starting with the letter `S`:
 
-Say we want to use the word `key` as the key. To encode the text `abc`, we would:
+<VigenereSteps>
 
-1. Start with the first letter A;
-2. Find the _alphabetic number_ of the corresponding letter in the key: K is the first letter of `key`, and K is the **11th** letter of the alphabet;
-3. Shift A by 11, giving us K;
-4. A is now replaced by K;
-5. Repeat for each remaining letter in the text, mapping them to their corresponding letter in the key: B with E, C with Y.
+1. Map `S` to the first letter of the key `B`;
+2. Shift `S` by the position of `B` in the alphabet (two);
+3. `S` is now replaced by `U`.
 
-The text is typically much longer than the key itself, in which case the key is repeated until all characters are encoded. For example, `abcdef` is mapped with `keykey`.
+</VigenereSteps>
 
-**The repeating pattern of the key is the primary flaw in the Vigenère cipher**. We didn't eliminate patterns altogether; we've merely replaced the data's pattern with another. Once the length of the pattern is found, we can decode the message by breaking the Caesar cipher.
+Repeat this for each letter in the message, mapping the letter `E` in the message to the letter `R` in the key, `C` to `I`, `R` to `D`, and so on.
 
 </Scroller>
 

@@ -32,6 +32,8 @@ import {
   useIsWide,
   useScroller,
 } from "~/components/article/scroller";
+import { listItems } from "~/components/article/steps";
+import { StepList } from "./step-list";
 import { playLockTicks } from "./lock-tick";
 import { GRID_SIZE } from "./paper";
 import {
@@ -870,9 +872,12 @@ function useGridLayout(visual: React.RefObject<HTMLElement | null>) {
       // it doesn't matter what gap is in place while measuring.
       const messageBox = message.getBoundingClientRect();
       const wheelHeight = wheel.getBoundingClientRect().height;
-      // A whole number of cells from the message's top edge to the wheel's
+      // Anything the message is padded by, such as room for key letters, sits
+      // above its chips.
+      const inset = Number.parseFloat(getComputedStyle(message).paddingTop);
+      // A whole number of cells from the chips' top edge to the wheel's
       // center, so both fall on the grid's lines. At least 16px apart.
-      let space = mod(-(messageBox.height + wheelHeight / 2), GRID_SIZE);
+      let space = mod(inset - messageBox.height - wheelHeight / 2, GRID_SIZE);
       if (space < 16) space += GRID_SIZE;
       const current = new DOMMatrix(getComputedStyle(element).transform).m42;
       const center =
@@ -1166,7 +1171,9 @@ function PairRow({
   return (
     <div
       className={`flex flex-wrap justify-center font-medium text-sm sm:text-base max-w-[500px] ${
-        keyText ? "gap-y-12 pt-6" : "gap-y-6"
+        // Keyed pairs sit a cell higher on the grid, moved rather than
+        // spaced, and the wheel comes up two cells to meet them.
+        keyText ? "gap-y-12 pt-6 lg:-translate-y-8 lg:-mb-16" : "gap-y-6"
       }`}
       onMouseLeave={() => setActiveIndex(null)}
     >
@@ -1187,7 +1194,8 @@ function PairRow({
                 onMouseEnter={() => setActiveIndex(index)}
                 onFocus={() => setActiveIndex(index)}
                 onBlur={() => setActiveIndex((current) => (current === index ? null : current))}
-                className="relative grid gap-y-4 rounded-full cursor-default outline-offset-4 focus-visible:outline-2 focus-visible:outline-blue-8"
+                // Keyed rows are a cell apart, to fill cells of the grid.
+                className={`relative grid ${keyText ? "gap-y-8" : "gap-y-4"} rounded-full cursor-default outline-offset-4 focus-visible:outline-2 focus-visible:outline-blue-8`}
               >
                 {keyText && (
                   <span
@@ -1214,7 +1222,7 @@ function PairRow({
                   {char}
                 </span>
                 <span
-                  className={`relative size-7 sm:size-8 rounded-full overflow-hidden ${
+                  className={`relative size-7 sm:size-8 rounded-full overflow-hidden ${keyText ? "lg:-translate-y-4" : ""} ${
                     active && !encoded
                       ? "bg-surface inset-ring inset-ring-gray-12"
                       : active
@@ -1679,7 +1687,61 @@ export function SubstitutionControls() {
 SubstitutionControls.figurePlacement = "after" satisfies FigurePlacement;
 
 // A fixed starting key, so the server and the browser agree.
-const INITIAL_VIGENERE_KEY = "LEMON";
+// How far through the article's steps the reader is (0 is none of them), and
+// whether they're playing.
+const walkAtom = atom({ step: 0, playing: false });
+// How many of them the figure shows done: the steps' ruler says, as it trails
+// the current step until that one plays.
+const walkShownAtom = atom(0);
+const WALK_STEP_MS = 1500;
+
+/**
+ * The article's steps for encrypting the first letter, which the figure follows:
+ * pairing it with its key letter, turning the wheel, then reading off the
+ * result.
+ */
+export function VigenereSteps({ children }: { children: ReactNode }) {
+  const items = listItems(children);
+  const [{ step, playing }, setWalk] = useAtom(walkAtom);
+  const setShown = useSetAtom(walkShownAtom);
+
+  useEffect(() => {
+    if (!playing) return;
+    const timeout = setTimeout(
+      () => setWalk(step < items.length ? { step: step + 1, playing } : { step, playing: false }),
+      WALK_STEP_MS,
+    );
+    return () => clearTimeout(timeout);
+  }, [step, playing, items.length, setWalk]);
+  useEffect(
+    () => () => {
+      setWalk({ step: 0, playing: false });
+      setShown(0);
+    },
+    [setWalk, setShown],
+  );
+
+  return (
+    <StepList
+      items={items}
+      onCover={setShown}
+      step={step}
+      playing={playing}
+      duration={WALK_STEP_MS}
+      onSelect={(next) => {
+        if (next !== step) setWalk({ step: next, playing: false });
+      }}
+      onToggle={(from) => setWalk(playing ? { step, playing: false } : { step: from, playing: true })}
+    />
+  );
+}
+
+// On small screens, the figure sits right above the steps.
+VigenereSteps.figurePlacement = "before" satisfies FigurePlacement;
+
+// The article's example.
+const VIGENERE_MESSAGE = "SECRET";
+const INITIAL_VIGENERE_KEY = "BRIDGE";
 const VIGENERE_KEY_LENGTH = INITIAL_VIGENERE_KEY.length;
 
 /**
@@ -1693,8 +1755,11 @@ function spreadKey(text: string, key: string) {
     .join("");
 }
 
+/** How far a key letter shifts: its position in the alphabet, so A is 1. */
+const keyShift = (letter: string) => ALPHABET.indexOf(letter) + 1;
+
 function vigenere(text: string, keyText: string) {
-  return [...text].map((char, index) => encrypt(char, ALPHABET.indexOf(keyText[index]))).join("");
+  return [...text].map((char, index) => encrypt(char, keyShift(keyText[index]))).join("");
 }
 
 function randomKey() {
@@ -1706,9 +1771,7 @@ type VigenereStep = { index: number; phase: "shift" | "match" };
 
 /**
  * Plays the Vigenère cipher one letter at a time, in two steps each: first the
- * wheel turns to the letter's shift, then the pointer finds the letter. Start
- * it at index -1, in the match phase, which holds the wheel at a shift of 0
- * for a step first.
+ * wheel turns to the letter's shift, then the pointer finds the letter.
  */
 function useVigenerePlayback(
   plainText: string,
@@ -1745,24 +1808,35 @@ function useVigenerePlayback(
 
 /**
  * The Caesar wheel with a different shift for each character, read off a
- * repeating key: A shifts by 0, B by 1, and so on. Hovering a character turns
+ * repeating key: A shifts by 1, B by 2, and so on. Hovering a character turns
  * the wheel to its shift.
  */
 export function VigenereCipher() {
   const [key, setKey] = useState(INITIAL_VIGENERE_KEY);
-  const plainText = useAtomValue(messageAtom).toUpperCase();
-  const keyText = spreadKey(plainText, key);
+  const plainText = VIGENERE_MESSAGE;
+  const [{ step: walk }, setWalk] = useAtom(walkAtom);
+  const shown = useAtomValue(walkShownAtom);
+  // The article's steps are about its own key.
+  const keyText = spreadKey(plainText, walk ? INITIAL_VIGENERE_KEY : key);
   const cipherText = vigenere(plainText, keyText);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [step, setStep] = useState<VigenereStep | null>(null);
   useVigenerePlayback(plainText, step, setStep);
   const playing = step !== null;
+  // Following the article's steps takes over from playback.
+  useEffect(() => {
+    if (walk) setStep(null);
+  }, [walk]);
+  // Which of the article's steps to show, unless a character is picked.
+  const walking = !playing && hoverIndex === null ? shown : 0;
   // Before the first letter and after the last, playback picks no character.
   const activeIndex = playing
     ? step.index >= 0 && step.index < plainText.length
       ? step.index
       : null
-    : hoverIndex;
+    : walking
+      ? 0
+      : hoverIndex;
   // Each character first has its shift set, then is matched on the wheel.
   const matching = !playing || step.phase === "match";
   // While the shift changes, the pointer stays on the previous letter (or at
@@ -1774,32 +1848,26 @@ export function VigenereCipher() {
     pointedIndex = previous >= 0 ? previous : null;
   }
   // With no character picked, the wheel rests where playback last left it, or
-  // at a shift of 0 (key letter A) before it has played. Playback starts at 0.
-  const [restingKeyLetter, setRestingKeyLetter] = useState("A");
-  const playedKeyLetter = step && step.index >= 0 ? keyText[step.index] : null;
+  // on the first letter's shift before it has played.
+  const [restingIndex, setRestingIndex] = useState(0);
+  const playedIndex = step && step.index < plainText.length ? step.index : null;
   useEffect(() => {
-    if (playedKeyLetter) setRestingKeyLetter(playedKeyLetter);
-  }, [playedKeyLetter]);
-  const keyLetter =
-    activeIndex !== null
-      ? keyText[activeIndex]
-      : playing && step.index < 0
-        ? "A"
-        : restingKeyLetter;
-  const shift = ALPHABET.indexOf(keyLetter);
+    if (playedIndex !== null) setRestingIndex(playedIndex);
+  }, [playedIndex]);
+  const keyLetter = keyText[activeIndex ?? restingIndex];
+  // The first step only pairs the letters; the wheel hasn't turned yet.
+  const shift = walking === 1 ? 0 : keyShift(keyLetter);
+
+  const visual = useRef<HTMLDivElement>(null);
+  const grid = useGridLayout(visual);
 
   return (
-    <div className="grid gap-y-8 justify-items-center w-full">
-      <CaesarWheel
-        shift={Math.max(shift, 0)}
-        animatePointer={playing}
-        activeChar={pointedIndex === null ? undefined : plainText[pointedIndex]}
-        activeCipherChar={pointedIndex === null || !matching ? undefined : cipherText[pointedIndex]}
-      />
-      <p className="text-sm text-gray-11">
-        Key letter <span className="font-medium text-gray-12">{keyLetter}</span>: shift by{" "}
-        <span className="font-medium text-gray-12 tabular-nums">{Math.max(shift, 0)}</span>
-      </p>
+    <div
+      ref={visual}
+      className="grid gap-y-8 justify-items-center w-full"
+      style={grid.gap === null ? undefined : { rowGap: grid.gap, transform: `translateY(${grid.offset}px)` }}
+    >
+      {/* The message above the wheel: each character under its key letter. */}
       <PairRow
         fade={false}
         plainText={plainText}
@@ -1807,22 +1875,35 @@ export function VigenereCipher() {
         keyText={keyText}
         activeIndex={activeIndex}
         setActiveIndex={setHoverIndex}
-        encodedUpTo={playing ? (matching ? step.index : step.index - 1) : undefined}
+        encodedUpTo={
+          playing ? (matching ? step.index : step.index - 1) : walking ? (walking < 3 ? -1 : 0) : undefined
+        }
+      />
+      <CaesarWheel
+        shift={shift}
+        animatePointer={playing || walking === 3}
+        // The pair is only marked on the wheel by the article's last step.
+        activeChar={pointedIndex === null || walking === 1 || walking === 2 ? undefined : plainText[pointedIndex]}
+        activeCipherChar={
+          pointedIndex === null || !matching || walking === 1 || walking === 2 ? undefined : cipherText[pointedIndex]
+        }
       />
       <div className="flex gap-2">
         <PlayButton
           small
           playing={playing}
           onToggle={() => {
-            if (!playing) setRestingKeyLetter("A");
-            setStep(playing ? null : { index: -1, phase: "match" });
+            if (!playing) setRestingIndex(0);
+            setWalk({ step: 0, playing: false });
+            setStep(playing ? null : { index: 0, phase: "shift" });
           }}
         />
         <button
           type="button"
           onClick={() => {
             setKey(randomKey());
-            setRestingKeyLetter("A");
+            setWalk({ step: 0, playing: false });
+            setRestingIndex(0);
           }}
           className="h-8 px-3 rounded-md bg-gray-3 ring ring-border text-sm hover:bg-gray-4 focus-visible:outline-2 focus-visible:outline-blue-8"
         >
