@@ -56,7 +56,10 @@ const shiftAtom = atom(2);
 const decryptShiftAtom = atom(0);
 // The character the play button has stepped to: -1 just before the first,
 // null when not playing.
-const playIndexAtom = atom<number | null>(null);
+// Typed through the value, not `atom<number | null>(null)`: with this repo's
+// non-strict tsconfig, a literal null matches jotai's read-only overload and
+// the setter comes back typed `never`.
+const playIndexAtom = atom(null as number | null);
 const PLAY_STEP_MS = 700;
 // Set by the dev toolbar to stay on a step rather than play on from it.
 const playHeldAtom = atom(false);
@@ -1449,7 +1452,7 @@ const INITIAL_KEY = { letters: "QWERTYUIOPASDFGHJKLZXCVBNM" };
 type SubstitutionKey = typeof INITIAL_KEY;
 // Shared by the substitution figure and its buttons in the text.
 const substitutionKeyAtom = atom<SubstitutionKey>(INITIAL_KEY);
-const substitutionPlayAtom = atom<number | null>(null);
+const substitutionPlayAtom = atom(null as number | null);
 
 function shuffle(symbols: string) {
   const chars = [...symbols];
@@ -1841,7 +1844,7 @@ const padAtom = atom(seededPad(7));
  * `slide` is whether it slides there or jumps.
  */
 type HeldPad = { state: "idle" | "overlaid"; y: number; slide: boolean };
-const heldPadAtom = atom<HeldPad | null>(null);
+const heldPadAtom = atom(null as HeldPad | null);
 
 // How long the pad waits once in view, then takes to slide over the letter, and
 // each character to change as it's covered. With a new key they all change again,
