@@ -1,48 +1,56 @@
 import type { ReactNode } from "react";
 import { cn } from "~/lib/cn";
 import { Paper } from "~/routes/n/paper";
+import { BeforeAfter } from "./before-after";
 
 /*
-  A pair of small mock UIs for each example in the post. On the left, usually
-  the chat version: the user has to work out what to ask. On the right, the
-  proactive one: what the app knows, and the likely next actions as buttons.
-  They're pictures of interfaces, so everything inside is inert and described by
-  its label.
+  A pair of small mock UIs for each scenario in the post. On the left, the chat
+  version: the user has to work out what to ask. On the right, the proactive
+  one: what the app knows, and the likely next actions as buttons. They're
+  pictures of interfaces, so everything inside is inert and described by its
+  label.
 */
 
-function Mock({
-  label,
-  leftTitle = "Chat",
-  left,
-  children,
-}: {
-  label: string;
-  leftTitle?: string;
-  left: ReactNode;
-  children: ReactNode;
-}) {
+/**
+ * Lays its children on paper. Bleeds past the text on both sides where there's
+ * room, and to the screen's edges on phones. Inside a list, it's also pulled
+ * over the indent.
+ */
+function PaperFigure({ label, children }: { label: string; children: ReactNode }) {
   return (
-    // Bleeds past the text on both sides where there's room, and to the
-    // screen's edges on phones. Inside a list, it's also pulled over the indent.
     <figure
       aria-label={label}
       className="[--bleed:0rem] max-sm:[--bleed:1.25rem] md:[--bleed:2.25rem] xl:[--bleed:10.25rem] [--indent:0rem] [li>&]:[--indent:1.5rem] mr-[calc(-1*var(--bleed))] ml-[calc(-1*var(--bleed)-var(--indent))] [li>&]:mt-6 [li>&]:mb-8"
     >
-      <Paper>
-        {/* Runs the whole height of the paper, like the hole margins' edges. */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-y-0 left-1/2 -z-10 border-l border-border max-md:hidden"
-        />
-        <div
-          inert
-          className="grid select-none gap-8 text-sm leading-normal max-md:mx-auto max-md:max-w-md md:grid-cols-2 xl:gap-x-16"
-        >
-          <Column title={leftTitle}>{left}</Column>
-          <Column title="Proactive">{children}</Column>
-        </div>
-      </Paper>
+      <Paper>{children}</Paper>
     </figure>
+  );
+}
+
+function Mock({
+  label,
+  chat,
+  children,
+}: {
+  label: string;
+  chat: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <PaperFigure label={label}>
+      {/* Runs the whole height of the paper, like the hole margins' edges. */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-y-0 left-1/2 -z-10 border-l border-border max-md:hidden"
+      />
+      <div
+        inert
+        className="grid select-none gap-8 text-sm leading-normal max-md:mx-auto max-md:max-w-md md:grid-cols-2 xl:gap-x-16"
+      >
+        <Column title="Chat">{chat}</Column>
+        <Column title="Proactive">{children}</Column>
+      </div>
+    </PaperFigure>
   );
 }
 
@@ -131,7 +139,7 @@ function Status({ tone, children }: { tone: "red" | "yellow"; children: ReactNod
   return (
     <span
       className={cn(
-        "flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium",
+        "flex w-fit shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium",
         tone === "red" ? "bg-red-3 text-red-11" : "bg-yellow-3 text-yellow-11",
       )}
     >
@@ -145,7 +153,7 @@ export function FailedDeploy() {
   return (
     <Mock
       label="Two versions of a failed deploy. Chat: the user asks why the build failed and is told how to add the missing secret. Proactive: the deploy log ends in the missing STRIPE_KEY, with a button to set it."
-      left={
+      chat={
         <Chat
           question="Why did my build fail?"
           answer="Your build failed because STRIPE_KEY isn’t defined. To fix it, go to Settings, then Secrets, add the key and redeploy."
@@ -237,7 +245,7 @@ export function LatencySpike() {
   return (
     <Mock
       label="Two versions of a latency spike. Chat: the user asks why latency is spiking and gets an explanation. Proactive: a chart spikes right after v124 was deployed, with buttons to roll back to v123 or open a PR that fixes the leaky connections."
-      left={
+      chat={
         <Chat
           question="Why is my latency spiking?"
           answer="Latency started climbing after v124 was deployed. That version opens database connections without closing them, so requests are waiting for a free one. You could roll back, or close each connection once its query finishes."
@@ -265,7 +273,7 @@ export function HighBill() {
   return (
     <Mock
       label="Two versions of a high bill. Chat: the user asks why the bill went up and is told about unused previews. Proactive: an email says this month's bill is $120, 200% over the $40 average, with a button to turn off the 20 unused previews behind it."
-      left={
+      chat={
         <Chat
           question="Why did my bill go up?"
           answer="Your bill is $80 higher than usual because 20 previews were left running. You can turn off the ones you don’t need from the Previews page."
@@ -314,7 +322,7 @@ export function NewDatabase() {
   return (
     <Mock
       label="Two versions of an application's page after creating a database. Chat: the user asks how to connect it and gets instructions. Proactive: the page shows the new database isn't connected yet, with a button to connect it."
-      left={
+      chat={
         <Chat
           question="How do I connect my new database to my app?"
           answer="Copy the connection string from your database’s page, add it to your app as DATABASE_URL, then redeploy."
@@ -340,7 +348,7 @@ export function RiskyMigration() {
   return (
     <Mock
       label="Two versions of a risky migration. Chat: an empty chat, since the user doesn’t know there’s anything to ask. Proactive: a warning that the API still reads from the carts table being dropped, with buttons to open a PR that stops the reads or to deploy anyway."
-      left={<Chat />}
+      chat={<Chat />}
     >
       <Header title="Deploy migration">
         <Status tone="yellow">Still in use</Status>
@@ -376,18 +384,23 @@ const RECENT = [
   { name: "emails", kind: "Queue", edited: "Last week" },
 ];
 
-function RecentResources({ count = RECENT.length }: { count?: number }) {
+/** `alert` names a resource to show as spiking. */
+function RecentResources({ alert }: { alert?: string }) {
   return (
     <div className="px-4 py-4">
       <p className="text-gray-11">Recent</p>
       <ul className="mt-1 divide-y divide-black/10">
-        {RECENT.slice(0, count).map(({ name, kind, edited }) => (
+        {RECENT.map(({ name, kind, edited }) => (
           <li key={name} className="flex items-center justify-between gap-4 py-2.5">
             <div className="min-w-0">
               <p className="truncate font-medium">{name}</p>
               <p className="text-gray-11">{kind}</p>
             </div>
-            <p className="shrink-0 text-gray-11">{edited}</p>
+            {name === alert ? (
+              <Status tone="red">Spiking</Status>
+            ) : (
+              <p className="shrink-0 text-gray-11">{edited}</p>
+            )}
           </li>
         ))}
       </ul>
@@ -397,32 +410,39 @@ function RecentResources({ count = RECENT.length }: { count?: number }) {
 
 export function Homepage() {
   return (
-    <Mock
-      label="Two versions of a homepage. Static: a list of recently edited resources. Proactive: a warning that the API's latency is spiking takes over the top of the page, with a chart and buttons to roll back to v123 or open a PR that fixes the leaky connections, and the recent resources are cut down to two below it."
-      leftTitle="Static"
-      left={
-        <>
-          <HomeHeader />
-          <RecentResources />
-        </>
-      }
-    >
-      <HomeHeader />
-      <div className="border-b border-black/10 px-4 py-4">
-        <div className="flex items-start justify-between gap-4">
-          <p className="text-base font-medium">Your API is slowing down</p>
-          <Status tone="red">Spiking</Status>
-        </div>
-        <p className="mt-1 text-gray-11">
-          Requests take 1,840 ms, up from 420 ms, since v124 started leaking connections.
-        </p>
-        <LatencyChart className="mt-4" />
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Action primary>Roll back to v123</Action>
-          <Action>PR a fix to stop leaky connections</Action>
-        </div>
-      </div>
-      <RecentResources count={2} />
-    </Mock>
+    <PaperFigure label="A homepage before and after it becomes proactive. Before: a list of recently edited resources. After: a warning that the API's latency is spiking, with a chart and buttons to roll back to v123 or open a PR that fixes the leaky connections.">
+      <BeforeAfter
+        before={
+          <>
+            <HomeHeader />
+            <RecentResources />
+          </>
+        }
+        after={
+          <>
+            <HomeHeader />
+            {/* The warning fills the right half, so it's all in view while the
+                split is in the middle. On phones it's the whole page. */}
+            <div className="grid grow md:grid-cols-2">
+              <div className="max-md:hidden">
+                <RecentResources alert="api" />
+              </div>
+              <div className="px-6 py-4">
+                <Status tone="red">Spiking</Status>
+                <p className="mt-3 text-base font-medium">Your API is slowing down</p>
+                <p className="mt-1 text-gray-11">
+                  Requests take 1,840 ms, up from 420 ms, since v124 started leaking connections.
+                </p>
+                <LatencyChart className="mt-4" />
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Action primary>Roll back to v123</Action>
+                  <Action>PR a fix to stop leaky connections</Action>
+                </div>
+              </div>
+            </div>
+          </>
+        }
+      />
+    </PaperFigure>
   );
 }
