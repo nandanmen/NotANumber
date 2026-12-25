@@ -1641,7 +1641,12 @@ export function SubstitutionControls() {
         disabled={!active}
         onClick={() => setPlayIndex(playing ? null : -1)}
       >
-        <svg viewBox="0 0 16 16" className="size-4 fill-current" aria-hidden="true">
+        <svg
+          viewBox="0 0 16 16"
+          // The triangle sits right of centre in its viewBox; the square doesn't.
+          className={`size-4 fill-current ${playing ? "" : "-translate-x-px"}`}
+          aria-hidden="true"
+        >
           {playing ? (
             <rect x="3.5" y="3.5" width="9" height="9" rx="1.5" />
           ) : (

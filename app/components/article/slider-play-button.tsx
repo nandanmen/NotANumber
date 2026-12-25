@@ -25,7 +25,8 @@ export function SliderPlayButton({
       >
         <svg
           viewBox="0 0 16 16"
-          className="size-3.5 fill-current"
+          // The triangle sits right of centre in its viewBox; the square doesn't.
+          className={`size-3.5 fill-current ${playing ? "" : "-translate-x-px"}`}
           aria-hidden="true"
         >
           {playing ? (
