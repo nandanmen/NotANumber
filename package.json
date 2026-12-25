@@ -24,6 +24,7 @@
     "@codesandbox/sandpack-themes": "^1.17.0",
     "@floating-ui/react": "^0.27.19",
     "@mdx-js/react": "^3.1.1",
+    "@phosphor-icons/react": "^2.1.10",
     "@radix-ui/colors": "^3.0.0",
     "@radix-ui/react-checkbox": "^1.0.1",
     "@radix-ui/react-dialog": "^1.0.2",

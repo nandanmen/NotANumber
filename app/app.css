@@ -1,5 +1,6 @@
 @import "tailwindcss" source(".");
 @import "./theme.css";
+@import "./content/notes/a-ui-for-you/kumo.css";
 
 @font-face {
   font-family: "PP Editorial New";

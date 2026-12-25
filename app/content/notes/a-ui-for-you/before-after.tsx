@@ -56,11 +56,11 @@ export function BeforeAfter({ before, after }: { before: ReactNode; after: React
       >
         <div
           inert
-          className="grid overflow-hidden rounded-lg bg-white shadow-md ring-1 ring-black/10 *:[grid-area:1/1]"
+          className="grid overflow-hidden rounded-lg bg-kumo-canvas text-kumo-default shadow-xs ring ring-kumo-line *:[grid-area:1/1]"
         >
-          <div className="min-w-0">{before}</div>
+          <div className="flex min-w-0 flex-col">{before}</div>
           <div
-            className="flex min-w-0 flex-col bg-white"
+            className="flex min-w-0 flex-col bg-kumo-canvas"
             style={{ clipPath: `inset(0 0 0 ${split}%)` }}
           >
             {after}
@@ -75,10 +75,10 @@ export function BeforeAfter({ before, after }: { before: ReactNode; after: React
           aria-valuenow={Math.round(split)}
           aria-valuetext={`${Math.round(split)}% before, ${Math.round(100 - split)}% after`}
           onKeyDown={onKeyDown}
-          className="group absolute inset-y-0 w-0.5 -translate-x-1/2 bg-gray-12 outline-none"
+          className="group absolute inset-y-0 w-0.5 -translate-x-1/2 bg-kumo-contrast outline-none"
           style={{ left: `${split}%` }}
         >
-          <span className="absolute top-1/2 left-1/2 grid size-8 -translate-1/2 place-items-center rounded-full bg-gray-12 text-white shadow-md ring-blue-8 group-focus-visible:ring-4">
+          <span className="absolute top-1/2 left-1/2 grid size-8 -translate-1/2 place-items-center rounded-full bg-kumo-contrast text-white shadow-md ring-kumo-brand group-focus-visible:ring-4">
             <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
               <path
                 d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"
