@@ -40,7 +40,7 @@ export function Introduction({ children }: { children: ReactNode }) {
       </div>
       {/* -ml-px puts its border on the line of the hole margin's below. */}
       <div className="max-lg:hidden col-start-4 row-start-1 -ml-px">
-        <TableOfContents selector="#encryption-article" />
+        <TableOfContents />
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { cn } from "~/lib/cn";
+import source from "../page.mdx?raw";
 
 /** Turns a heading's text into the id it's linked by. */
 export function slugify(text: string) {
@@ -12,32 +13,36 @@ export function slugify(text: string) {
 
 type Entry = { id: string; text: string; level: 2 | 3 };
 
+/** A heading's text as it reads on the page, without its Markdown. */
+const plainText = (markdown: string) =>
+  markdown
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/(\*\*|\*|\b_|_\b)/g, "")
+    .trim();
+
+/** The article's h2s and h3s, read from its source. */
+const ENTRIES: Entry[] = source
+  // Lines in code blocks can start with # without being headings.
+  .replace(/^```[\s\S]*?^```/gm, "")
+  .split("\n")
+  .flatMap((line) => {
+    const heading = line.match(/^(##|###) (.+)$/);
+    if (!heading) return [];
+    const text = plainText(heading[2]);
+    return [{ id: slugify(text), text, level: heading[1] === "##" ? 2 : 3 }];
+  });
+
 // How far below the top of the screen a heading has to scroll before its
 // section counts as the one being read: just under the sticky navbar.
 const ACTIVE_OFFSET = 120;
 
-/**
- * A list of the article's h2s and h3s (read from the page once it loads),
- * marking the section being read.
- */
-export function TableOfContents({ selector }: { selector: string }) {
-  const [entries, setEntries] = useState<Entry[]>([]);
+/** A list of the article's h2s and h3s, marking the section being read. */
+export function TableOfContents() {
   const [activeId, setActiveId] = useState<string | null>(null);
 
   useEffect(() => {
-    const headings = [
-      ...document.querySelectorAll<HTMLHeadingElement>(
-        `${selector} h2[id], ${selector} h3[id]`,
-      ),
-    ];
-    const ids = headings.map((heading) => heading.id);
-    setEntries(
-      headings.map((heading) => ({
-        id: heading.id,
-        text: heading.textContent ?? "",
-        level: heading.tagName === "H2" ? 2 : 3,
-      })),
-    );
+    const ids = ENTRIES.map((entry) => entry.id);
 
     const update = () => {
       // The last headings may never scroll up to ACTIVE_OFFSET before the
@@ -63,7 +68,7 @@ export function TableOfContents({ selector }: { selector: string }) {
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
     };
-  }, [selector]);
+  }, []);
 
   return (
     // pt-[5px] puts the first entry on the baseline of the article's first line
@@ -73,7 +78,7 @@ export function TableOfContents({ selector }: { selector: string }) {
       className="pt-[5px] text-sm leading-snug border-l border-border pl-8"
     >
       <ol className="grid gap-y-2.5">
-        {entries.map((entry) => (
+        {ENTRIES.map((entry) => (
           <li key={entry.id} className={cn(entry.level === 3 && "pl-5")}>
             <a
               href={`#${entry.id}`}
