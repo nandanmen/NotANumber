@@ -2,6 +2,7 @@ import {
   FailedDeploy,
   HighBill,
   Homepage,
+  IncidentRoom,
   LatencySpike,
   NewDatabase,
   RiskyMigration,
@@ -105,6 +106,10 @@ Proactive UI can go further than inline recommendations. Entire pages can change
 - Proactive homepage → warning on API spike with buttons showing what can be done
 
 <Homepage />
+
+Those buttons can lead to generated pages, too. “Create incident” takes you to an incident room made for this one problem, with the logs, metrics and recent deploys you need to solve it.
+
+<IncidentRoom />
 
 ---
 

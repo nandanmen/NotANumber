@@ -177,41 +177,52 @@ export function FailedDeploy() {
   );
 }
 
-// Latency in ms, sampled evenly over the last hour.
+// Metrics are sampled evenly over the last hour, and v124 went out at DEPLOYED_AT.
 const LATENCY = [
   400, 440, 380, 420, 400, 460, 400, 420, 380, 440, 420, 580, 920, 1320, 1640, 1840,
 ];
+const CONNECTIONS = [30, 32, 29, 31, 30, 33, 31, 30, 32, 30, 31, 48, 66, 83, 100, 100];
+const ERROR_RATE = [0.1, 0.1, 0.2, 0.1, 0.1, 0.1, 0.2, 0.1, 0.1, 0.1, 0.1, 0.1, 0.2, 0.3, 1.2, 4.1];
 const DEPLOYED_AT = 10;
 
-const CHART = { width: 400, height: 100 };
-const chartX = (index: number) => (index / (LATENCY.length - 1)) * CHART.width;
-const chartY = (ms: number) => CHART.height - (ms / 2200) * CHART.height;
+/**
+ * A metric over the last hour, with a line where v124 was deployed. The labels
+ * are HTML so they keep their size when the chart shrinks.
+ */
+function Chart({
+  values,
+  max,
+  width = 400,
+  height = 100,
+  className,
+}: {
+  values: number[];
+  max: number;
+  width?: number;
+  height?: number;
+  className?: string;
+}) {
+  const x = (index: number) => (index / (values.length - 1)) * width;
+  const y = (value: number) => height - (value / max) * height;
 
-/** The labels are HTML so they keep their size when the chart shrinks. */
-function LatencyChart({ className }: { className?: string }) {
   return (
     <div className={className}>
       <div className="relative">
         <svg
-          viewBox={`0 0 ${CHART.width} ${CHART.height}`}
+          viewBox={`0 0 ${width} ${height}`}
           className="w-full overflow-visible"
           aria-hidden="true"
         >
+          <line x2={width} y1={height} y2={height} className="stroke-gray-6" />
           <line
-            x2={CHART.width}
-            y1={CHART.height}
-            y2={CHART.height}
-            className="stroke-gray-6"
-          />
-          <line
-            x1={chartX(DEPLOYED_AT)}
-            x2={chartX(DEPLOYED_AT)}
-            y2={CHART.height}
+            x1={x(DEPLOYED_AT)}
+            x2={x(DEPLOYED_AT)}
+            y2={height}
             className="stroke-gray-8"
             strokeDasharray="3 3"
           />
           <polyline
-            points={LATENCY.map((ms, i) => `${chartX(i)},${chartY(ms)}`).join(" ")}
+            points={values.map((value, i) => `${x(i)},${y(value)}`).join(" ")}
             fill="none"
             strokeWidth="2"
             strokeLinecap="round"
@@ -219,8 +230,8 @@ function LatencyChart({ className }: { className?: string }) {
             className="stroke-blue-9"
           />
           <circle
-            cx={CHART.width}
-            cy={chartY(LATENCY[LATENCY.length - 1])}
+            cx={width}
+            cy={y(values[values.length - 1])}
             r="5"
             strokeWidth="2"
             className="fill-blue-9 stroke-white"
@@ -228,7 +239,7 @@ function LatencyChart({ className }: { className?: string }) {
         </svg>
         <p
           className="absolute top-0 pr-2 text-xs text-gray-11"
-          style={{ right: `${100 - (chartX(DEPLOYED_AT) / CHART.width) * 100}%` }}
+          style={{ right: `${100 - (x(DEPLOYED_AT) / width) * 100}%` }}
         >
           v124 deployed
         </p>
@@ -239,6 +250,10 @@ function LatencyChart({ className }: { className?: string }) {
       </div>
     </div>
   );
+}
+
+function LatencyChart({ className }: { className?: string }) {
+  return <Chart values={LATENCY} max={2200} className={className} />;
 }
 
 export function LatencySpike() {
@@ -410,7 +425,7 @@ function RecentResources({ alert }: { alert?: string }) {
 
 export function Homepage() {
   return (
-    <PaperFigure label="A homepage before and after it becomes proactive. Before: a list of recently edited resources. After: a warning that the API's latency is spiking, with a chart and buttons to roll back to v123 or open a PR that fixes the leaky connections.">
+    <PaperFigure label="A homepage before and after it becomes proactive. Before: a list of recently edited resources. After: a warning that the API's latency is spiking, with a chart and buttons to roll back to v123, open a PR that fixes the leaky connections, or create an incident.">
       <BeforeAfter
         before={
           <>
@@ -437,12 +452,129 @@ export function Homepage() {
                 <div className="mt-4 flex flex-wrap gap-2">
                   <Action primary>Roll back to v123</Action>
                   <Action>PR a fix to stop leaky connections</Action>
+                  <Action>Create incident</Action>
                 </div>
               </div>
             </div>
           </>
         }
       />
+    </PaperFigure>
+  );
+}
+
+function Metric({
+  name,
+  value,
+  usual,
+  values,
+  max,
+}: {
+  name: string;
+  value: string;
+  usual: string;
+  values: number[];
+  max: number;
+}) {
+  return (
+    <div className="min-w-0 px-4 py-4">
+      <p className="text-gray-11">{name}</p>
+      <p className="mt-1 text-xl font-medium tabular-nums">{value}</p>
+      <p className="text-gray-11">Usually {usual}</p>
+      <Chart values={values} max={max} width={220} height={72} className="mt-3" />
+    </div>
+  );
+}
+
+const LOGS = [
+  { time: "14:02:11", message: "Deployed v124" },
+  { time: "14:13:40", message: "orders-db: 80 of 100 connections open" },
+  { time: "14:14:03", message: "GET /orders took 1,320 ms" },
+  { time: "14:18:52", message: "orders-db: no connections left", isError: true },
+  { time: "14:20:19", message: "GET /orders timed out", isError: true },
+];
+
+const DEPLOYS = [
+  { version: "v124", change: "Look up orders in parallel", when: "20m ago", isSuspect: true },
+  { version: "v123", change: "Add order search", when: "Yesterday" },
+  { version: "v122", change: "Update dependencies", when: "Monday" },
+];
+
+/** The page behind the homepage's "Create incident" button. */
+export function IncidentRoom() {
+  return (
+    <PaperFigure label="An incident page generated for the API's latency spike. It sums up the cause, charts latency, open database connections and error rate all climbing after v124 was deployed, and lists the related logs and the recent deploys, with v124 marked as the likely cause. Buttons roll back to v123 or open a PR that fixes the leaky connections.">
+      <div
+        inert
+        className="mx-auto select-none overflow-hidden rounded-lg bg-white text-sm leading-normal shadow-md ring-1 ring-black/10 max-md:max-w-md"
+      >
+        <Header
+          title={
+            <>
+              <span className="font-normal text-gray-11">Home / </span>Incident #12
+            </>
+          }
+        >
+          <Status tone="red">Ongoing for 20m</Status>
+        </Header>
+        <div className="px-4 py-5">
+          <p className="text-base font-medium">Your API is running out of database connections</p>
+          <p className="mt-1 max-w-[60ch] text-gray-11">
+            v124 opens connections to orders-db without closing them. None have been free since
+            14:18, so requests are slow or timing out.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Action primary>Roll back to v123</Action>
+            <Action>PR a fix to stop leaky connections</Action>
+          </div>
+        </div>
+        <div className="grid divide-black/10 border-y border-black/10 max-md:divide-y md:grid-cols-3 md:divide-x">
+          <Metric name="Latency" value="1,840 ms" usual="420 ms" values={LATENCY} max={2200} />
+          <Metric
+            name="Open connections"
+            value="100 of 100"
+            usual="30"
+            values={CONNECTIONS}
+            max={120}
+          />
+          <Metric name="Error rate" value="4.1%" usual="0.1%" values={ERROR_RATE} max={5} />
+        </div>
+        <div className="grid divide-black/10 max-md:divide-y md:grid-cols-2 md:divide-x">
+          <div className="min-w-0 px-4 py-4">
+            <p className="text-gray-11">Logs</p>
+            <ul className="mt-2 grid gap-y-1 font-mono text-[13px]">
+              {LOGS.map(({ time, message, isError }) => (
+                <li
+                  key={time}
+                  className={cn(
+                    "-mx-2 flex gap-3 rounded px-2 py-1",
+                    isError && "bg-red-3 text-red-11",
+                  )}
+                >
+                  <span className={cn("shrink-0", !isError && "text-gray-11")}>{time}</span>
+                  <span className="min-w-0">{message}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="min-w-0 px-4 py-4">
+            <p className="text-gray-11">Recent deploys</p>
+            <ul className="mt-1 divide-y divide-black/10">
+              {DEPLOYS.map(({ version, change, when, isSuspect }) => (
+                <li key={version} className="flex items-center justify-between gap-4 py-2.5">
+                  <div className="min-w-0">
+                    <p className="font-medium">
+                      {version} <span className="ml-1 font-normal text-gray-11">{when}</span>
+                    </p>
+                    <p className="text-gray-11">{change}</p>
+                  </div>
+                  {isSuspect && <Status tone="red">Likely cause</Status>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
     </PaperFigure>
   );
 }
