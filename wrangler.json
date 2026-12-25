@@ -13,5 +13,31 @@
     {
       "binding": "SUBSCRIBE_TOKENS"
     }
-  ]
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "POSTS",
+        "class_name": "PostStore"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "PostStore"
+      ]
+    }
+  ],
+  "previews": {
+    "durable_objects": {
+      "bindings": [
+        {
+          "name": "POSTS",
+          "class_name": "PostStore"
+        }
+      ]
+    }
+  }
 }

@@ -4,3 +4,9 @@
 # Newsletter (/api/subscribe, /api/verify)
 LOOPS_API_KEY=
 
+
+# Admin editor (/admin), protected by Cloudflare Access. In production set
+# ACCESS_TEAM_DOMAIN (e.g. nanda.cloudflareaccess.com) and ACCESS_AUD (the
+# Access application's AUD tag). Locally there's no Access, so this lets
+# requests to localhost in. It has no effect on any other host.
+ACCESS_DEV_BYPASS=true

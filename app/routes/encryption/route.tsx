@@ -1,28 +1,15 @@
 import "~/app.css";
-import type { ComponentProps, ComponentPropsWithoutRef, ReactNode } from "react";
-import { type Metadata, toMeta } from "~/lib/meta";
-import { Button } from "~/components/article/button";
-import { Icon } from "~/components/article/icon";
-import { ScrollerButton } from "~/components/article/scroller-button";
-import { Scroller } from "~/components/article/scroller";
-import { Steps } from "~/components/article/steps";
-import { Toolbar } from "~/components/article/toolbar";
-import { CodeBlock } from "../internet/code-block";
-import { Navbar } from "../(main)/(article-grid)/nav";
 import { Provider } from "jotai";
-import EncryptionContent from "./page.mdx";
-import { slugify } from "./components/table-of-contents";
-import { Introduction, Paper } from "./components/paper";
-
-/** The plain text of a heading's children, for its id. */
-const textOf = (node: ReactNode): string =>
-  typeof node === "string" || typeof node === "number"
-    ? String(node)
-    : Array.isArray(node)
-      ? node.map(textOf).join("")
-      : node && typeof node === "object" && "props" in node
-        ? textOf((node.props as { children?: ReactNode }).children)
-        : "";
+import { useState } from "react";
+import { InlineEditor } from "~/components/post-editor/inline-editor";
+import { getAdmin } from "~/lib/admin/auth.server";
+import { mdxToHast } from "~/lib/mdx/parse.server";
+import { renderMdx } from "~/lib/mdx/render";
+import { type Metadata, toMeta } from "~/lib/meta";
+import { postStore } from "~/lib/posts.server";
+import { Navbar } from "../(main)/(article-grid)/nav";
+import type { Route } from "./+types/route";
+import { componentNames, mdxComponents } from "./mdx-components";
 
 const metadata: Metadata = {
   title: "Encryption",
@@ -51,75 +38,27 @@ export function meta() {
   return toMeta(metadata);
 }
 
-// Defined once, outside the component: a new object (with new inline
-// components) on every render would remount every heading, list and code
-// block each time the page re-renders, such as when the URL's hash changes.
-const components = {
-  Introduction,
-  Button,
-  Icon,
-  // Each Scroller lies on its own sheet of paper.
-  Scroller: (props: ComponentProps<typeof Scroller>) => (
-    <Paper>
-      <Scroller {...props} />
-    </Paper>
-  ),
-  ScrollerButton,
-  Steps,
-  Toolbar,
-  h2: ({ children }: { children: ReactNode }) => (
-    <h2
-      id={slugify(textOf(children))}
-      className="text-2xl font-medium mt-12 first:mt-0 scroll-mt-28"
-    >
-      {children}
-    </h2>
-  ),
-  h3: ({ children }: { children: ReactNode }) => (
-    <h3
-      id={slugify(textOf(children))}
-      className="text-xl font-medium scroll-mt-28"
-    >
-      {children}
-    </h3>
-  ),
-  ol: ({ children }: { children: ReactNode }) => (
-    <ol className="grid list-decimal gap-y-2 pl-6 tabular-nums marker:text-gray-9">
-      {children}
-    </ol>
-  ),
-  ul: ({ children }: { children: ReactNode }) => (
-    <ul className="grid list-disc gap-y-2 pl-6">{children}</ul>
-  ),
-  a: ({
-    children,
-    href,
-  }: {
-    children: ReactNode;
-    href?: string;
-  }) => (
-    <a className="underline [overflow-wrap:anywhere]" href={href}>
-      {children}
-    </a>
-  ),
-  strong: ({ children }: { children: ReactNode }) => (
-    <strong className="font-medium">{children}</strong>
-  ),
-  pre: (props: ComponentPropsWithoutRef<"pre">) => (
-    // The wrapper draws the crop marks, since the block itself scrolls and
-    // would clip them.
-    <div className="crop-marks [--crop-mark-color:var(--color-gray-12)]">
-      <CodeBlock
-        {...props}
-        // ! because the shared block's own border, background and size
-        // come later in the stylesheet.
-        className="border-0! bg-white! text-[15px]!"
-      />
-    </div>
-  ),
-};
+/**
+ * The post's MDX lives in the `PostStore` Durable Object (edited at
+ * /admin/posts/encryption, or in place in local dev). It's parsed here, on the
+ * server, and the parsed tree is what reaches the browser.
+ */
+export async function loader({ request, context }: Route.LoaderArgs) {
+  const env = context.cloudflare.env;
+  const post = await postStore(env, "encryption").read("encryption");
+  if (!post) throw new Response("Not found", { status: 404 });
+  // Signed-in admins (locally, anyone on localhost with ACCESS_DEV_BYPASS)
+  // also get the raw MDX, so they can edit the post in place.
+  const admin = await getAdmin(request, env);
+  return {
+    tree: await mdxToHast(post.content),
+    editable: admin ? { post, components: componentNames } : null,
+  };
+}
 
-export default function Encryption() {
+export default function Encryption({ loaderData }: Route.ComponentProps) {
+  const [editing, setEditing] = useState(false);
+  const { editable } = loaderData;
   return (
     <main className="min-h-screen text-gray-12 [html:has(&)]:bg-page [body:has(&)]:bg-transparent [--scroller-hole-color:var(--color-page)] grid content-start gap-y-10 px-5 pb-32">
       <Navbar />
@@ -137,10 +76,25 @@ export default function Encryption() {
             Encryption
           </h1>
         </header>
-        <Provider>
-          <EncryptionContent components={components} />
-        </Provider>
+        {editable && editing ? (
+          <InlineEditor
+            post={editable.post}
+            components={editable.components}
+            onDone={() => setEditing(false)}
+          />
+        ) : (
+          <Provider>{renderMdx(loaderData.tree, mdxComponents)}</Provider>
+        )}
       </article>
+      {editable && !editing ? (
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="fixed bottom-6 right-6 z-50 rounded-full bg-gray-12 px-4 py-2 text-sm font-medium text-gray-1 shadow-lg"
+        >
+          Edit post
+        </button>
+      ) : null}
     </main>
   );
 }

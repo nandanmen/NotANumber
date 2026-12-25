@@ -43,7 +43,9 @@ function babelTransforms(): Plugin {
           {
             resolvePath: (source: string, basedir: string) =>
               require.resolve(
-                source.startsWith("~/") ? path.join(appDir, source.slice(2)) : source,
+                source.startsWith("~/")
+                  ? path.join(appDir, source.slice(2))
+                  : source,
                 { paths: [basedir] },
               ),
           },
@@ -93,12 +95,19 @@ function mdxExceptRaw(): Plugin {
 }
 
 export default defineConfig({
+  // Pre-bundle the admin editor at startup. Discovered lazily, Vite re-optimizes
+  // mid-session and the page briefly loads two copies of React.
+  optimizeDeps: {
+    include: ["@mdxeditor/editor"],
+  },
   resolve: {
     alias: {
       // `vite-tsconfig-paths` doesn't apply to imports from .mdx files.
       "~": appDir,
       // The package's "module" field points at a file it doesn't ship.
-      "@use-it/interval": require.resolve("@use-it/interval/dist/interval.esm.js"),
+      "@use-it/interval": require.resolve(
+        "@use-it/interval/dist/interval.esm.js",
+      ),
     },
   },
   environments: {
