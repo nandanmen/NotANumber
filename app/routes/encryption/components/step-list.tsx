@@ -10,8 +10,10 @@ const NOTCHES_PER_STEP = 5;
 /**
  * An ordered list of steps over a ruler that fills as far as the current
  * step. Hovering or clicking a step jumps to it, and the button beside the
- * ruler plays through them. Step 0 is before the first, and what the first
- * step goes back to once it's neither playing nor under the mouse.
+ * ruler plays through them. Each step's number marks where the ruler is once
+ * it's done. Step 0, unnumbered, is before the first.
+ *
+ * A step chosen by the mouse lasts only while it's over the list.
  */
 export function StepList({
   items,
@@ -30,38 +32,32 @@ export function StepList({
   duration: number;
   disabled?: boolean;
   onSelect: (step: number) => void;
-  /** Stops, or plays from the step given. */
+  /** Stops, or plays the step given and those after it. */
   onToggle: (from: number) => void;
   /**
-   * Told how many steps the ruler covers, which is what there is to show: at
-   * the start of a step, the end of the one before.
+   * Told how many steps the ruler covers, which is what there is to show: the
+   * current one, but for the moment before playback sets off towards it.
    */
   onCover?: (covered: number) => void;
 }) {
-  const notches = items.length * NOTCHES_PER_STEP;
   // Each list's highlight is its own, to travel among its own steps.
   const highlight = useId();
-  // Whether playback ran out on the last step, which leaves the ruler full.
-  const [finished, setFinished] = useState(false);
-  const [last, setLast] = useState({ step, playing });
-  if (last.step !== step || last.playing !== playing) {
-    setLast({ step, playing });
-    if (last.playing !== playing) setFinished(!playing && step === items.length && last.step === step);
+  // Whether playback has run out on the last step, which then loses its
+  // highlight until a step is chosen again.
+  const [done, setDone] = useState(false);
+  const [wasPlaying, setWasPlaying] = useState(playing);
+  if (wasPlaying !== playing) {
+    setWasPlaying(playing);
+    setDone(!playing && step === items.length);
   }
-  // From the step the ruler rests at, or over again once it's run out.
-  const toggle = () => {
-    // Stopped by hand rather than run out.
-    if (playing) setLast({ step, playing: false });
-    onToggle(step === 0 || finished ? 1 : step);
-  };
-  const select = (number: number) => {
-    setFinished(false);
-    // Chosen, not run out, even if this is what stops playback.
-    setLast({ step, playing: false });
+  const choose = (number: number) => {
+    setDone(false);
     onSelect(number);
   };
+  // On to the next step, or over again from the last.
+  const toggle = () => onToggle(step >= items.length ? 1 : step + 1);
   // Playback starts a couple of frames late, so that the ruler first snaps to
-  // where the step starts, as when playing again from the end.
+  // where the step sets off from, as when playing again from the end.
   const [started, setStarted] = useState(false);
   useEffect(() => {
     if (!playing) return;
@@ -73,17 +69,16 @@ export function StepList({
       setStarted(false);
     };
   }, [playing]);
-  const gliding = playing && started;
-  // How many steps the ruler has covered: up to where the current one starts,
-  // or through it once it plays.
-  const covered = gliding || finished ? step : Math.max(step - 1, 0);
+  const covered = playing && !started ? Math.max(step - 1, 0) : step;
   useEffect(() => onCover?.(covered), [covered, onCover]);
-  // The step whose stretch of the ruler starts at, or holds, a value.
-  const stepAt = (value: number) => Math.min(Math.floor(value / NOTCHES_PER_STEP) + 1, items.length);
   return (
     <div className="grid gap-y-3">
       {/* The highlight lies under every row, so it passes behind their text. */}
-      <ol className="relative isolate">
+      {/* Back to rest once the mouse leaves the steps, unless playing. */}
+      <ol
+        className="relative isolate"
+        onPointerLeave={(e) => e.pointerType === "mouse" && !playing && onSelect(0)}
+      >
         {items.map((item, index) => {
           const number = index + 1;
           return (
@@ -95,20 +90,20 @@ export function StepList({
                 "relative grid grid-cols-[1rem_minmax(0,1fr)] gap-x-2 py-3 not-first:border-t border-border",
                 !disabled && "cursor-pointer",
               )}
-              onClick={() => select(number)}
-              onPointerEnter={(e) => e.pointerType === "mouse" && select(number)}
-              onPointerLeave={(e) => e.pointerType === "mouse" && number === 1 && !playing && select(0)}
+              onClick={() => choose(number)}
+              onPointerEnter={(e) => e.pointerType === "mouse" && choose(number)}
             >
               {/* Past the text on both sides, so the text stays on its edge.
-                  It slides over from the step before. */}
-              {number === step && (
+                  While playing it slides over from the step before; a step
+                  chosen by hand has it at once. */}
+              {number === step && !done && (
                 <motion.span
                   layoutId={highlight}
                   aria-hidden="true"
                   className="absolute -inset-x-3 inset-y-1.5 -z-10 bg-gray-3"
                   // Set here for motion to keep it round while resizing.
                   style={{ borderRadius: 3 }}
-                  transition={{ type: "spring", duration: 0.3, bounce: 0 }}
+                  transition={playing ? { type: "spring", duration: 0.3, bounce: 0 } : { duration: 0 }}
                 />
               )}
               <span className={cn("tabular-nums", number === step ? "text-gray-12" : "text-gray-10")}>
@@ -119,42 +114,39 @@ export function StepList({
           );
         })}
       </ol>
-      {/* Back to rest once the mouse leaves it on the first step. */}
-      <div onPointerLeave={(e) => e.pointerType === "mouse" && step === 1 && !playing && !e.buttons && select(0)}>
-        <Slider
-          variant="boxed"
-          label="Step"
-          hideLabel
-          disabled={disabled}
-          value={covered * NOTCHES_PER_STEP}
-          max={items.length * NOTCHES_PER_STEP}
-          step={NOTCHES_PER_STEP}
-          glide={gliding ? duration : undefined}
-          format={stepAt}
-          tickLabel={(tick) =>
-            tick < items.length * NOTCHES_PER_STEP && (
-              <span className={cn(stepAt(tick) === step && "font-medium text-gray-12")}>{stepAt(tick)}</span>
-            )
-          }
-          onChange={(value) => {
-            if (playing) toggle();
-            select(stepAt(value));
-            // All the way along covers the last step.
-            setFinished(value === items.length * NOTCHES_PER_STEP);
-          }}
-          action={
-            <SliderPlayButton
-              playing={playing}
-              disabled={disabled}
-              onToggle={() => {
-                toggle();
-                // Stopped on the first step, with the mouse on the button.
-                if (playing && step === 1) select(0);
-              }}
-            />
-          }
-        />
-      </div>
+      <Slider
+        variant="boxed"
+        label="Step"
+        hideLabel
+        disabled={disabled}
+        value={covered * NOTCHES_PER_STEP}
+        max={items.length * NOTCHES_PER_STEP}
+        step={NOTCHES_PER_STEP}
+        glide={playing && started ? duration : undefined}
+        format={(value) => value / NOTCHES_PER_STEP}
+        tickLabel={(tick) =>
+          tick > 0 && (
+            <span className={cn(tick === step * NOTCHES_PER_STEP && "font-medium text-gray-12")}>
+              {tick / NOTCHES_PER_STEP}
+            </span>
+          )
+        }
+        onChange={(value) => {
+          if (playing) toggle();
+          onSelect(value / NOTCHES_PER_STEP);
+        }}
+        action={
+          <SliderPlayButton
+            playing={playing}
+            disabled={disabled}
+            onToggle={() => {
+              toggle();
+              // Stopped on the first step, with the mouse on the button.
+              if (playing && step === 1) onSelect(0);
+            }}
+          />
+        }
+      />
     </div>
   );
 }

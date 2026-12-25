@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { StepList } from "~/routes/encryption/components/step-list";
 import { ComponentPage } from "./component-page";
 
-const DURATION = 1500;
+const DURATION = 750;
 
 /** A letter set as the article sets inline code. */
 function Code({ children }: { children: string }) {
@@ -18,10 +18,10 @@ const ITEMS = [
     Map <Code>S</Code> to the first letter of the key <Code>B</Code>;
   </>,
   <>
-    Shift <Code>S</Code> by the position of <Code>B</Code> in the alphabet (two);
+    Shift <Code>S</Code> by the position of <Code>B</Code> in the alphabet (one, counting from zero);
   </>,
   <>
-    <Code>S</Code> is now replaced by <Code>U</Code>.
+    <Code>S</Code> is now replaced by <Code>T</Code>.
   </>,
 ];
 

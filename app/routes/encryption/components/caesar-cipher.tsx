@@ -11,6 +11,9 @@ import {
   useMotionValueEvent,
   useSpring,
   useTransform,
+  AnimatePresence,
+  usePresence,
+  usePresenceData,
 } from "motion/react";
 import {
   type CSSProperties,
@@ -24,6 +27,8 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  createContext,
+  useContext,
 } from "react";
 import { CropButton } from "~/components/article/crop-button";
 import {
@@ -320,12 +325,31 @@ function usePointer(target: number, swing: boolean) {
   return pointer;
 }
 
-/** A spring that follows a changing target. */
-function useFollowingSpring(target: number) {
-  const value = useSpring(target, SPRING);
+// How many times slower than usual a figure inside animates.
+const PaceContext = createContext(1);
+// The Vigenère figure's, so each of the article's steps is easy to follow.
+const VIGENERE_PACE = 1.6;
+
+/** The drawing spring and its duration, at the figure's pace. */
+function useDraw() {
+  const pace = useContext(PaceContext);
+  return {
+    pace,
+    spring: { ...DRAW_SPRING, stiffness: DRAW_SPRING.stiffness / pace ** 2, damping: DRAW_SPRING.damping / pace },
+    duration: DRAW_DURATION * pace,
+  };
+}
+
+/** A spring that follows a changing target, or goes straight there if `jump`. */
+function useFollowingSpring(target: number, jump = false) {
+  const { pace } = useDraw();
+  const value = useSpring(target, { stiffness: SPRING.stiffness / pace ** 2, damping: SPRING.damping / pace });
+  // Jumps during render, not in an effect, so anything mounting in the same
+  // render (like the white letters over the pair) starts at the new value.
+  if (jump && value.get() !== target) value.jump(target);
   useEffect(() => {
-    value.set(target);
-  }, [value, target]);
+    if (!jump) value.set(target);
+  }, [value, target, jump]);
   return value;
 }
 
@@ -405,6 +429,7 @@ function RestingPairs({
   fill: boolean;
   angle: MotionValue<number>;
 }) {
+  const ink = useDraw();
   const clipId = `pairs${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const angleOf = (char: string) => ALPHABET.indexOf(char) * LETTER_STEP;
   const dots = [
@@ -423,7 +448,7 @@ function RestingPairs({
       r: 3.2,
       draw: char === fresh,
       // Fills as the line gets there.
-      delay: DRAW_DURATION,
+      delay: ink.duration,
       pulse: char === repeat,
     })),
   ];
@@ -434,7 +459,7 @@ function RestingPairs({
       : {
           initial: draw ? { r: 0 } : (false as const),
           animate: { r },
-          transition: { ...DRAW_SPRING, delay },
+          transition: { ...ink.spring, delay },
         };
   return (
     <>
@@ -450,7 +475,7 @@ function RestingPairs({
             y1={from.y}
             initial={char === fresh ? { x2: from.x, y2: from.y } : false}
             animate={{ x2: to.x, y2: to.y }}
-            transition={DRAW_SPRING}
+            transition={ink.spring}
             className="stroke-gray-12"
             {...HAIRLINE}
           />
@@ -477,6 +502,7 @@ function RestingPairs({
  * it. The `fresh` letter's break opens along with its line.
  */
 function RestingEdge({ read, fresh }: { read: string[]; fresh?: string }) {
+  const ink = useDraw();
   const maskId = `breaks${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   return (
     <>
@@ -492,7 +518,7 @@ function RestingEdge({ read, fresh }: { read: string[]; fresh?: string }) {
               fill="black"
               initial={char === fresh ? { r: 0 } : false}
               animate={{ r: EDGE_GAP }}
-              transition={DRAW_SPRING}
+              transition={ink.spring}
             />
           );
         })}
@@ -538,6 +564,11 @@ const ARC_LABEL_RADIUS = 16;
 // don't touch: about 1.5px at the full 500px size.
 const EDGE_GAP = 0.75;
 
+/** A whole circle of radius `r`, as a path. */
+function wholeCircle(r: number) {
+  return `M ${CENTER - r} ${CENTER} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
+}
+
 /** A circle of radius `r`, broken where a line at `angle` crosses it. */
 function brokenCircle(r: number, angle = 0) {
   const gap = ((EDGE_GAP / r) * 180) / Math.PI;
@@ -576,8 +607,7 @@ function BandDots({ id }: { id: string }) {
 
 /** A ring between two radii, as one path to fill with the even-odd rule. */
 function annulus(inner: number, outer: number) {
-  const circle = (r: number) => `M ${CENTER - r} ${CENTER} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
-  return `${circle(outer)} ${circle(inner)}`;
+  return `${wholeCircle(outer)} ${wholeCircle(inner)}`;
 }
 
 /** An open arrowhead at the arc's end, pointing the way the arc turns. */
@@ -666,6 +696,76 @@ function ShiftArc({
   );
 }
 
+function polarCenter(angle: number, radius: number) {
+  const { x, y } = polar(angle, radius);
+  return { cx: x, cy: y };
+}
+
+/**
+ * The band's inner edge, broken where the line to a key letter crosses it. The
+ * break opens along with the line, and closes as it goes, unless `instant`.
+ */
+function KeyEdge({ char, instant }: { char: string; instant: boolean }) {
+  const ink = useDraw();
+  const maskId = `key${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  return (
+    <>
+      <mask id={maskId} maskUnits="userSpaceOnUse" x={0} y={0} width={SIZE} height={SIZE}>
+        <rect width={SIZE} height={SIZE} fill="white" />
+        <AnimatePresence custom={instant}>
+          <motion.circle
+            key={char}
+            {...polarCenter(ALPHABET.indexOf(char) * LETTER_STEP, BAND_INNER_RADIUS)}
+            fill="black"
+            initial={instant ? false : { r: 0 }}
+            animate={{ r: EDGE_GAP }}
+            exit="gone"
+            variants={{ gone: (now: boolean) => ({ r: 0, transition: now ? { duration: 0 } : ink.spring }) }}
+            transition={{ ...ink.spring, delay: KEY_STAGGER }}
+          />
+        </AnimatePresence>
+      </mask>
+      <path d={wholeCircle(BAND_INNER_RADIUS)} className="fill-none stroke-gray-12" mask={`url(#${maskId})`} {...HAIRLINE} />
+    </>
+  );
+}
+
+/**
+ * A blue line from the center out to a key letter on the shifted ring, turning
+ * with it. It draws outwards, and back in on its way out, unless `instant`.
+ */
+function KeyLine({ char, angle, instant }: { char: string; angle: MotionValue<number>; instant: boolean }) {
+  const ink = useDraw();
+  const drawn = useMotionValue(instant ? 1 : 0);
+  const [present, safeToRemove] = usePresence();
+  // Whether to leave at once, as of the render that dropped the line.
+  const leaveNow = usePresenceData() as boolean;
+  useEffect(() => {
+    if (!present) {
+      if (leaveNow) {
+        safeToRemove();
+        return;
+      }
+      const animation = animate(drawn, 0, ink.spring);
+      animation.then(safeToRemove);
+      return () => animation.stop();
+    }
+    if (instant) {
+      drawn.jump(1);
+      return;
+    }
+    const animation = animate(drawn, 1, { ...ink.spring, delay: KEY_STAGGER });
+    return () => animation.stop();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new spring object each render
+  }, [drawn, instant, ink.duration, present]);
+  const offset = ALPHABET.indexOf(char) * LETTER_STEP;
+  // To the edge of the letter's chip.
+  const end = () => polar(offset + angle.get(), drawn.get() * (INNER_RADIUS - 3.2));
+  const x = useTransform(() => end().x);
+  const y = useTransform(() => end().y);
+  return <motion.line x1={CENTER} y1={CENTER} x2={x} y2={y} className="stroke-blue-9" {...HAIRLINE} />;
+}
+
 /**
  * The Caesar wheel turned to `shift`. The pointer turns to the active pair, if
  * any. With none, it's hidden, except during playback, and every letter of
@@ -679,6 +779,10 @@ function CaesarWheel({
   animatePointer = false,
   restingText,
   playStep,
+  keyChar,
+  shortArm = keyChar !== undefined,
+  instant = false,
+  zeroMark = false,
 }: {
   shift: number;
   activeChar?: string;
@@ -689,11 +793,20 @@ function CaesarWheel({
   restingText?: string;
   /** The character of `restingText` playback is on: -1 before the first. */
   playStep?: number;
+  /** A letter to fill on the shifted ring, just after the plain ones. */
+  keyChar?: string;
+  /** Run a fixed line up from the center to the band, marking where A began. */
+  zeroMark?: boolean;
+  /** Stop the line towards A at the shift arc, rather than run out to it. */
+  shortArm?: boolean;
+  /** Show each change at once, with nothing drawing, filling or turning. */
+  instant?: boolean;
 }) {
+  const ink = useDraw();
   const faded = activeChar !== undefined;
   const letterIndex = activeChar ? ALPHABET.indexOf(activeChar) : -1;
   const pointer = usePointer(useNearest(Math.max(letterIndex, 0) * LETTER_STEP, 360), animatePointer);
-  const letterAngle = useFollowingSpring(-shift * LETTER_STEP);
+  const letterAngle = useFollowingSpring(-shift * LETTER_STEP, instant);
   // At rest no pair is picked out, nor when a non-letter, like a space, is
   // active. Playback shows A before its first letter, to swing from.
   const showLetterPair = playStep === undefined && (faded ? letterIndex >= 0 : animatePointer);
@@ -714,6 +827,9 @@ function CaesarWheel({
   // The inner ring's A, which the ring carries round by the shift.
   const shiftX = useTransform(letterAngle, (a) => polar(a, INNER_RADIUS).x);
   const shiftY = useTransform(letterAngle, (a) => polar(a, INNER_RADIUS).y);
+  // Where that line meets the shift arc.
+  const tipX = useTransform(letterAngle, (a) => polar(a, ARC_RADIUS).x);
+  const tipY = useTransform(letterAngle, (a) => polar(a, ARC_RADIUS).y);
   const dotsId = `dots${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
 
   return (
@@ -748,23 +864,40 @@ function CaesarWheel({
           dots, laid out in its coordinates, turn with it. */}
       <motion.g style={{ rotate: letterAngle }}>
         <path d={annulus(BAND_INNER_RADIUS, BAND_OUTER_RADIUS)} fillRule="evenodd" fill={`url(#${dotsId})`} />
-        {/* The inner edge, broken at the top: it turns with the ring, so the
-            break stays where the line to the inner A crosses. */}
-        <path d={brokenCircle(BAND_INNER_RADIUS)} className="fill-none stroke-gray-12" {...HAIRLINE} />
+        {/* The inner edge: it turns with the ring, so its break stays where a
+            line from the center crosses it, to the inner A or to the key letter
+            when one is ringed. */}
+        {keyChar ? (
+          <KeyEdge char={keyChar} instant={instant} />
+        ) : (
+          <path
+            d={shortArm ? wholeCircle(BAND_INNER_RADIUS) : brokenCircle(BAND_INNER_RADIUS)}
+            className="fill-none stroke-gray-12"
+            {...HAIRLINE}
+          />
+        )}
       </motion.g>
       {/* The outer edge, broken where the line joining the pointed pair
           crosses it. */}
       {showLetterPair ? (
         <motion.path d={outerEdge} className="fill-none stroke-gray-12" {...HAIRLINE} />
       ) : (
-        <RestingEdge read={read} fresh={fresh} />
+        <RestingEdge read={read} fresh={instant ? undefined : fresh} />
       )}
       {/* The plain ring's edge, through the middle of its letters. */}
       <circle cx={CENTER} cy={CENTER} r={OUTER_RADIUS} className="fill-none stroke-gray-12" {...HAIRLINE} />
 
       {/* From the center to the inner A: its angle from the top is the shift.
           Drawn under the rings, so it ends at the edge of A's chip. */}
-      <motion.line x1={CENTER} y1={CENTER} x2={shiftX} y2={shiftY} className="stroke-gray-12" {...HAIRLINE} />
+      {/* A short arm stops at the shift arc. */}
+      <motion.line
+        x1={CENTER}
+        y1={CENTER}
+        x2={shortArm ? tipX : shiftX}
+        y2={shortArm ? tipY : shiftY}
+        className="stroke-gray-12"
+        {...HAIRLINE}
+      />
       <ShiftArc angle={letterAngle} backward={shift < 0} />
 
       {/* Letters: plain outside, shifted inside. */}
@@ -775,8 +908,19 @@ function CaesarWheel({
           dot, and the pointer: a line joining the pair it points at. It sits
           over every ring, and the highlighted pair is drawn again on top of
           it, so the line runs over the chips between and under the pair. */}
-      <line x1={CENTER} y1={CENTER} x2={hand.x} y2={hand.y} className="stroke-gray-12" {...HAIRLINE} />
-      <circle cx={hand.x} cy={hand.y} r={0.6} className="fill-gray-12" />
+      {zeroMark && (
+        <line x1={CENTER} y1={CENTER} x2={CENTER} y2={CENTER - BAND_INNER_RADIUS} className="stroke-gray-12" strokeDasharray="4 3" {...HAIRLINE} />
+      )}
+      {!shortArm && <line x1={CENTER} y1={CENTER} x2={hand.x} y2={hand.y} className="stroke-gray-12" {...HAIRLINE} />}
+      {/* The dot ends the hand, or else the line towards where A has gone. */}
+      {shortArm ? (
+        <motion.circle cx={tipX} cy={tipY} r={0.6} className="fill-gray-12" />
+      ) : (
+        <circle cx={hand.x} cy={hand.y} r={0.6} className="fill-gray-12" />
+      )}
+      <AnimatePresence custom={instant}>
+        {keyChar && <KeyLine key={keyChar} char={keyChar} angle={letterAngle} instant={instant} />}
+      </AnimatePresence>
       {showLetterPair && (
         <motion.line x1={pairStartX} y1={pairStartY} x2={pairEndX} y2={pairEndY} className="stroke-gray-12" {...HAIRLINE} />
       )}
@@ -789,13 +933,37 @@ function CaesarWheel({
           key={playStep === -1 ? "fill" : "read"}
           text={restingPairs}
           read={read}
-          fresh={fresh}
-          repeat={repeat}
+          fresh={instant ? undefined : fresh}
+          repeat={instant ? undefined : repeat}
           step={playStep}
-          fill={playStep === -1}
+          fill={!instant && playStep === -1}
           angle={letterAngle}
         />
       )}
+      <AnimatePresence custom={instant}>
+        {keyChar && (
+          <Orbiting key={keyChar} offset={ALPHABET.indexOf(keyChar) * LETTER_STEP} radius={INNER_RADIUS} angle={letterAngle}>
+            {/* A blue ring drawn round its chip, from where the line reaches it.
+                Its width is 1px at the wheel's full size: a non-scaling stroke
+                would throw off the dashes. */}
+            <motion.circle
+              r={3.2}
+              transform={`rotate(${ALPHABET.indexOf(keyChar) * LETTER_STEP + 90})`}
+              className="fill-none stroke-blue-9"
+              strokeWidth={0.24}
+              pathLength={1}
+              strokeDasharray="1 1"
+              initial={instant ? false : { strokeDashoffset: 1 }}
+              animate={{ strokeDashoffset: 0 }}
+              exit="gone"
+              variants={{
+                gone: (now: boolean) => ({ strokeDashoffset: 1, transition: now ? { duration: 0 } : ink.spring }),
+              }}
+              transition={{ ...ink.spring, delay: KEY_STAGGER + ink.duration }}
+            />
+          </Orbiting>
+        )}
+      </AnimatePresence>
       {showLetterPair && (
         <>
           <PointedSymbol char={letterIndex >= 0 ? ALPHABET[letterIndex] : "A"} pointer={pointer} radius={OUTER_RADIUS} dotRadius={3.8} fontSize={4} />
@@ -1062,12 +1230,15 @@ function SlidingLetter({
   shift,
   playing = false,
   delay = 0,
+  instant = false,
 }: {
   letter: string | null;
   shift?: number;
   playing?: boolean;
   /** Seconds to hold back scaling in. */
   delay?: number;
+  /** Swap straight to each new letter. */
+  instant?: boolean;
 }) {
   const incoming = useRef<HTMLSpanElement>(null);
   const outgoing = useRef<HTMLSpanElement>(null);
@@ -1089,10 +1260,10 @@ function SlidingLetter({
 
     for (const slide of slides.current) slide.cancel();
     slides.current = [];
-    if (rapid) return;
+    if (rapid || instant) return;
 
     const timing = { duration: LETTER_SLIDE_MS, easing: "ease-out" };
-    if (shift !== undefined && playing && previous === null) {
+    if (playing && previous === null) {
       slides.current = [
         incoming.current.animate(
           [
@@ -1123,7 +1294,7 @@ function SlidingLetter({
         timing,
       ),
     ];
-  }, [letter, shift, playing, delay]);
+  }, [letter, shift, playing, delay, instant]);
 
   return (
     <>
@@ -1150,6 +1321,7 @@ function PairRow({
   encodedUpTo,
   fade = true,
   shift,
+  instant,
 }: {
   plainText: string;
   cipherText: string;
@@ -1164,7 +1336,10 @@ function PairRow({
   fade?: boolean;
   /** The one shift for every character, if so: only changing it slides letters. */
   shift?: number;
+  /** Swap letters with no animation. */
+  instant?: boolean;
 }) {
+  const ink = useDraw();
   const faded = fade && activeIndex !== null;
   // Moving between pairs keeps the pointer on the last one; it goes back to
   // the resting pair only once the mouse leaves the message entirely.
@@ -1199,7 +1374,9 @@ function PairRow({
               >
                 {keyText && (
                   <span
-                    className={`absolute bottom-full mb-1.5 inset-x-0 text-center text-xs ${
+                    // As tall as a grid cell, and resting on the chip, to centre in the
+                    // cell above it.
+                    className={`absolute bottom-full inset-x-0 h-8 grid place-items-center ${
                       active ? "text-gray-12" : faded ? "text-gray-8" : "text-gray-11"
                     }`}
                   >
@@ -1237,10 +1414,11 @@ function PairRow({
                   <SlidingLetter
                     letter={encoded ? cipherText[index] : null}
                     shift={shift}
+                    instant={instant}
                     playing={encodedUpTo !== undefined}
-                    // A letter read for the first time waits for its line to
-                    // be drawn on the wheel.
-                    delay={index === encodedUpTo && plainText.indexOf(char) === index ? DRAW_DURATION : 0}
+                    // A letter waits for its line to be drawn on the wheel:
+                    // every one when keyed, else the first time it's read.
+                    delay={index === encodedUpTo && (keyText || plainText.indexOf(char) === index) ? ink.duration : 0}
                   />
                 </span>
               </span>
@@ -1431,38 +1609,6 @@ function CaesarPlayButton({ disabled }: { disabled: boolean }) {
       playing={playIndex !== null}
       onToggle={() => setPlayIndex(playIndex === null ? -1 : null)}
     />
-  );
-}
-
-/** Steps the figure through the message, encoding one character at a time. */
-function PlayButton({
-  playing,
-  onToggle,
-  disabled = false,
-  small = false,
-}: {
-  playing: boolean;
-  onToggle: () => void;
-  disabled?: boolean;
-  /** Matches the h-8 buttons under the later figures. */
-  small?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      aria-label={playing ? "Stop" : "Play"}
-      onClick={onToggle}
-      className={`grid place-items-center ${small ? "size-8 rounded-md" : "size-10 rounded-lg"} bg-gray-3 ring ring-border text-gray-12 hover:bg-gray-4 focus-visible:outline-2 focus-visible:outline-blue-8 disabled:cursor-not-allowed disabled:hover:bg-gray-3`}
-    >
-      <svg viewBox="0 0 16 16" className="size-4 fill-current" aria-hidden="true">
-        {playing ? (
-          <rect x="3.5" y="3.5" width="9" height="9" rx="1.5" />
-        ) : (
-          <path d="M5 3.2v9.6a.8.8 0 0 0 1.2.7l7.6-4.8a.8.8 0 0 0 0-1.4L6.2 2.5A.8.8 0 0 0 5 3.2Z" />
-        )}
-      </svg>
-    </button>
   );
 }
 
@@ -1693,7 +1839,14 @@ const walkAtom = atom({ step: 0, playing: false });
 // How many of them the figure shows done: the steps' ruler says, as it trails
 // the current step until that one plays.
 const walkShownAtom = atom(0);
-const WALK_STEP_MS = 1500;
+// How long after the plain letter the key letter fills, in seconds.
+const KEY_STAGGER = 0.3;
+const WALK_STEP_MS = 750;
+// Where the "Encrypt" button has got to: a letter, and which of the article's
+// three steps it's on. It stays on the last one once it's run out, and is null
+// until pressed.
+type Encrypting = { index: number; stage: number; running: boolean };
+const encryptAtom = atom(null as Encrypting | null);
 
 /**
  * The article's steps for encrypting the first letter, which the figure follows:
@@ -1704,6 +1857,7 @@ export function VigenereSteps({ children }: { children: ReactNode }) {
   const items = listItems(children);
   const [{ step, playing }, setWalk] = useAtom(walkAtom);
   const setShown = useSetAtom(walkShownAtom);
+  const setEncrypting = useSetAtom(encryptAtom);
 
   useEffect(() => {
     if (!playing) return;
@@ -1729,10 +1883,52 @@ export function VigenereSteps({ children }: { children: ReactNode }) {
       playing={playing}
       duration={WALK_STEP_MS}
       onSelect={(next) => {
-        if (next !== step) setWalk({ step: next, playing: false });
+        if (next === step) return;
+        setWalk({ step: next, playing: false });
+        setEncrypting(null);
       }}
-      onToggle={(from) => setWalk(playing ? { step, playing: false } : { step: from, playing: true })}
+      onToggle={(from) => {
+        setWalk(playing ? { step, playing: false } : { step: from, playing: true });
+        setEncrypting(null);
+      }}
     />
+  );
+}
+
+/**
+ * Carries the encryption on from the letter the article's steps work through:
+ * each of the rest goes through the same three, in the figure.
+ */
+export function EncryptButton() {
+  const [encrypting, setEncrypting] = useAtom(encryptAtom);
+  const setWalk = useSetAtom(walkAtom);
+  const active = useIsSectionActive();
+  const running = encrypting?.running ?? false;
+
+  useEffect(() => {
+    if (!encrypting?.running) return;
+    const { index, stage } = encrypting;
+    const timeout = setTimeout(() => {
+      if (stage < 3) setEncrypting({ index, stage: stage + 1, running: true });
+      else if (index < VIGENERE_MESSAGE.length - 1) setEncrypting({ index: index + 1, stage: 1, running: true });
+      else setEncrypting({ index, stage, running: false });
+    }, WALK_STEP_MS);
+    return () => clearTimeout(timeout);
+  }, [encrypting, setEncrypting]);
+  useEffect(() => () => setEncrypting(null), [setEncrypting]);
+
+  return (
+    <CropButton
+      className="justify-self-start"
+      disabled={!active}
+      onClick={() => {
+        setWalk({ step: 0, playing: false });
+        // The first letter is the steps' own.
+        setEncrypting(running ? null : { index: 1, stage: 1, running: true });
+      }}
+    >
+      {running ? "Stop" : "Encrypt"}
+    </CropButton>
   );
 }
 
@@ -1741,8 +1937,7 @@ VigenereSteps.figurePlacement = "before" satisfies FigurePlacement;
 
 // The article's example.
 const VIGENERE_MESSAGE = "SECRET";
-const INITIAL_VIGENERE_KEY = "BRIDGE";
-const VIGENERE_KEY_LENGTH = INITIAL_VIGENERE_KEY.length;
+const VIGENERE_KEY = "BRIDGE";
 
 /**
  * The key letter for each character of `text`: the key repeated over the
@@ -1755,55 +1950,11 @@ function spreadKey(text: string, key: string) {
     .join("");
 }
 
-/** How far a key letter shifts: its position in the alphabet, so A is 1. */
-const keyShift = (letter: string) => ALPHABET.indexOf(letter) + 1;
+/** How far a key letter shifts: its index in the alphabet, so A is 0. */
+const keyShift = (letter: string) => ALPHABET.indexOf(letter);
 
 function vigenere(text: string, keyText: string) {
   return [...text].map((char, index) => encrypt(char, keyShift(keyText[index]))).join("");
-}
-
-function randomKey() {
-  return Array.from({ length: VIGENERE_KEY_LENGTH }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join("");
-}
-
-/** Where Vigenère playback is: which character, and which half of its step. */
-type VigenereStep = { index: number; phase: "shift" | "match" };
-
-/**
- * Plays the Vigenère cipher one letter at a time, in two steps each: first the
- * wheel turns to the letter's shift, then the pointer finds the letter.
- */
-function useVigenerePlayback(
-  plainText: string,
-  step: VigenereStep | null,
-  setStep: (step: VigenereStep | null) => void,
-) {
-  useEffect(() => {
-    if (step === null) return;
-    const timeout = setTimeout(
-      () => {
-        if (step.phase === "shift") {
-          setStep({ index: step.index, phase: "match" });
-          return;
-        }
-        // After the last letter comes one closing step, at index
-        // plainText.length, for the pointer to swing back to A.
-        if (step.index >= plainText.length) {
-          setStep(null);
-          return;
-        }
-        let next = step.index + 1;
-        while (next < plainText.length && !ALPHABET.includes(plainText[next])) next++;
-        setStep(
-          next < plainText.length
-            ? { index: next, phase: "shift" }
-            : { index: plainText.length, phase: "match" },
-        );
-      },
-      PLAY_STEP_MS,
-    );
-    return () => clearTimeout(timeout);
-  }, [step, plainText, setStep]);
 }
 
 /**
@@ -1812,105 +1963,75 @@ function useVigenerePlayback(
  * the wheel to its shift.
  */
 export function VigenereCipher() {
-  const [key, setKey] = useState(INITIAL_VIGENERE_KEY);
   const plainText = VIGENERE_MESSAGE;
-  const [{ step: walk }, setWalk] = useAtom(walkAtom);
-  const shown = useAtomValue(walkShownAtom);
-  // The article's steps are about its own key.
-  const keyText = spreadKey(plainText, walk ? INITIAL_VIGENERE_KEY : key);
+  const keyText = spreadKey(plainText, VIGENERE_KEY);
   const cipherText = vigenere(plainText, keyText);
+  const shown = useAtomValue(walkShownAtom);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
-  const [step, setStep] = useState<VigenereStep | null>(null);
-  useVigenerePlayback(plainText, step, setStep);
-  const playing = step !== null;
-  // Following the article's steps takes over from playback.
-  useEffect(() => {
-    if (walk) setStep(null);
-  }, [walk]);
-  // Which of the article's steps to show, unless a character is picked.
-  const walking = !playing && hoverIndex === null ? shown : 0;
-  // Before the first letter and after the last, playback picks no character.
-  const activeIndex = playing
-    ? step.index >= 0 && step.index < plainText.length
-      ? step.index
-      : null
-    : walking
-      ? 0
-      : hoverIndex;
-  // Each character first has its shift set, then is matched on the wheel.
-  const matching = !playing || step.phase === "match";
-  // While the shift changes, the pointer stays on the previous letter (or at
-  // A before the first), and moves over to the new one once it's matched.
-  let pointedIndex = activeIndex;
-  if (activeIndex !== null && !matching) {
-    let previous = activeIndex - 1;
-    while (previous >= 0 && !ALPHABET.includes(plainText[previous])) previous--;
-    pointedIndex = previous >= 0 ? previous : null;
+  const encrypting = useAtomValue(encryptAtom);
+  // Only playing the steps animates them: choosing one shows it at once. The
+  // pills still animate the figure, until the steps next change it.
+  const { playing } = useAtomValue(walkAtom);
+  const [pilled, setPilled] = useState(false);
+  const progress = encrypting ? `${encrypting.index}.${encrypting.stage}` : `${shown}`;
+  const [lastProgress, setLastProgress] = useState(progress);
+  if (lastProgress !== progress) {
+    setLastProgress(progress);
+    setPilled(false);
   }
-  // With no character picked, the wheel rests where playback last left it, or
-  // on the first letter's shift before it has played.
-  const [restingIndex, setRestingIndex] = useState(0);
-  const playedIndex = step && step.index < plainText.length ? step.index : null;
-  useEffect(() => {
-    if (playedIndex !== null) setRestingIndex(playedIndex);
-  }, [playedIndex]);
-  const keyLetter = keyText[activeIndex ?? restingIndex];
-  // The first step only pairs the letters; the wheel hasn't turned yet.
-  const shift = walking === 1 ? 0 : keyShift(keyLetter);
+  if (hoverIndex !== null && !pilled) setPilled(true);
+  const instant = !playing && !encrypting?.running && !pilled;
+  // Which of the article's three steps to show, and of which letter, unless a
+  // character is picked.
+  const walking = hoverIndex === null ? (encrypting?.stage ?? shown) : 0;
+  const letter = encrypting?.index ?? 0;
+  const activeIndex = walking ? letter : hoverIndex;
+  // The first step only pairs the letters, so the wheel stays where it was:
+  // unturned in the article's steps, and on the letter before's shift when the
+  // encryption carries on.
+  const turned = walking === 1 ? (encrypting ? letter - 1 : null) : activeIndex;
+  const shift = turned === null ? 0 : keyShift(keyText[turned]);
+  // The steps mark the pair as the Caesar wheel does when playing: the plain
+  // letter fills, then the line draws to what it becomes. The key letter is
+  // ringed on the other ring all the way through. Hovering points at the pair
+  // instead.
+  const drawn = walking ? plainText[letter] : undefined;
+  const pointed = walking ? null : activeIndex;
 
   const visual = useRef<HTMLDivElement>(null);
   const grid = useGridLayout(visual);
 
   return (
-    <div
-      ref={visual}
-      className="grid gap-y-8 justify-items-center w-full"
-      style={grid.gap === null ? undefined : { rowGap: grid.gap, transform: `translateY(${grid.offset}px)` }}
-    >
-      {/* The message above the wheel: each character under its key letter. */}
-      <PairRow
-        fade={false}
-        plainText={plainText}
-        cipherText={cipherText}
-        keyText={keyText}
-        activeIndex={activeIndex}
-        setActiveIndex={setHoverIndex}
-        encodedUpTo={
-          playing ? (matching ? step.index : step.index - 1) : walking ? (walking < 3 ? -1 : 0) : undefined
-        }
-      />
-      <CaesarWheel
-        shift={shift}
-        animatePointer={playing || walking === 3}
-        // The pair is only marked on the wheel by the article's last step.
-        activeChar={pointedIndex === null || walking === 1 || walking === 2 ? undefined : plainText[pointedIndex]}
-        activeCipherChar={
-          pointedIndex === null || !matching || walking === 1 || walking === 2 ? undefined : cipherText[pointedIndex]
-        }
-      />
-      <div className="flex gap-2">
-        <PlayButton
-          small
-          playing={playing}
-          onToggle={() => {
-            if (!playing) setRestingIndex(0);
-            setWalk({ step: 0, playing: false });
-            setStep(playing ? null : { index: 0, phase: "shift" });
-          }}
+    <PaceContext.Provider value={VIGENERE_PACE}>
+      <div
+        ref={visual}
+        className="grid gap-y-8 justify-items-center w-full"
+        style={grid.gap === null ? undefined : { rowGap: grid.gap, transform: `translateY(${grid.offset}px)` }}
+      >
+        {/* The message above the wheel: each character under its key letter. */}
+        <PairRow
+          fade={false}
+          plainText={plainText}
+          cipherText={cipherText}
+          keyText={keyText}
+          activeIndex={activeIndex}
+          setActiveIndex={setHoverIndex}
+          instant={instant}
+          encodedUpTo={walking ? (walking < 3 ? letter - 1 : letter) : undefined}
         />
-        <button
-          type="button"
-          onClick={() => {
-            setKey(randomKey());
-            setWalk({ step: 0, playing: false });
-            setRestingIndex(0);
-          }}
-          className="h-8 px-3 rounded-md bg-gray-3 ring ring-border text-sm hover:bg-gray-4 focus-visible:outline-2 focus-visible:outline-blue-8"
-        >
-          New key
-        </button>
+        <CaesarWheel
+          shift={shift}
+          restingText={drawn}
+          playStep={drawn === undefined ? undefined : walking === 3 ? 0 : -1}
+          keyChar={walking ? keyText[letter] : undefined}
+          shortArm={walking > 0 || activeIndex === null}
+          instant={instant}
+          zeroMark
+          activeChar={pointed === null ? undefined : plainText[pointed]}
+          activeCipherChar={pointed === null ? undefined : cipherText[pointed]}
+        />
       </div>
-    </div>
+    </PaceContext.Provider>
   );
 }
 

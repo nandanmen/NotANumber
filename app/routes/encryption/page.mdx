@@ -10,6 +10,7 @@ import {
   OneTimePad,
   OneTimePadDevToolbar,
   VigenereCipher,
+  EncryptButton,
   VigenereSteps,
 } from "./components/caesar-cipher";
 import { EncryptedText } from "./components/encrypted-text";
@@ -126,12 +127,14 @@ Let's say we want to encrypt the message `SECRET` with the secret key `BRIDGE`. 
 <VigenereSteps>
 
 1. Map `S` to the first letter of the key `B`;
-2. Shift `S` by the position of `B` in the alphabet (two);
-3. `S` is now replaced by `U`.
+2. Shift `S` by the position of `B` in the alphabet (one, counting from zero);
+3. `S` is now replaced by `T`.
 
 </VigenereSteps>
 
 Repeat this for each letter in the message, mapping the letter `E` in the message to the letter `R` in the key, `C` to `I`, `R` to `D`, and so on.
+
+<EncryptButton />
 
 </Scroller>
 
