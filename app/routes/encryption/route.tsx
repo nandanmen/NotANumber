@@ -83,7 +83,7 @@ const components = {
     </h3>
   ),
   ol: ({ children }: { children: ReactNode }) => (
-    <ol className="grid list-decimal gap-y-2 pl-6 marker:text-gray-9 marker:tabular-nums">
+    <ol className="grid list-decimal gap-y-1.5 pl-6 marker:text-gray-9 marker:tabular-nums">
       {children}
     </ol>
   ),

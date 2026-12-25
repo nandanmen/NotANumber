@@ -46,21 +46,36 @@ export function Introduction({ children }: { children: ReactNode }) {
   );
 }
 
-/** A hole margin, running the whole height of the Paper. */
+/**
+ * A hole margin, running the whole height of the Paper. Its holes are a layer
+ * of their own, above the sheet's contents, so a line across the margin passes
+ * under them.
+ */
 export function HoleMargin({ className }: { className: string }) {
   return (
-    <div
-      aria-hidden="true"
-      className={cn(
-        "absolute inset-0 -z-10 max-lg:hidden bg-gray-1 border-border",
-        className,
-      )}
-      style={{
-        backgroundImage:
-          "radial-gradient(circle, var(--color-page) 5px, var(--color-border) 5.5px, transparent 6px)",
-        backgroundSize: "100% 32px",
-      }}
-    />
+    <>
+      <div
+        aria-hidden="true"
+        className={cn(
+          "absolute inset-0 -z-10 max-lg:hidden bg-gray-1 border-border",
+          className,
+        )}
+      />
+      <div
+        aria-hidden="true"
+        // The same borders, unseen, so the holes are placed as before.
+        className={cn(
+          "pointer-events-none absolute inset-0 max-lg:hidden",
+          className,
+          "border-transparent",
+        )}
+        style={{
+          backgroundImage:
+            "radial-gradient(circle, var(--color-page) 5px, var(--color-border) 5.5px, transparent 6px)",
+          backgroundSize: "100% 32px",
+        }}
+      />
+    </>
   );
 }
 
@@ -148,30 +163,36 @@ export function PaperScroller(props: ComponentProps<typeof Scroller>) {
 
 /**
  * The line between a group's Scrollers. On large screens it stops at the
- * figures' grid, and lies halfway between two of its lines, and two holes.
+ * figures' grid, and lies level with one of its lines.
  */
 function GroupDivider() {
   const ref = useRef<HTMLHRElement>(null);
 
-  // Space the line down to a whole number of rows below the Scroller above.
-  // It takes no height itself, so the next Scroller starts on a row too.
+  // Space the line down onto the next of the grid's lines. It takes no height
+  // itself.
   useLayoutEffect(() => {
     const divider = ref.current;
     const above = divider?.previousElementSibling;
-    if (!divider || !above) return;
+    const sheet = divider?.parentElement;
+    if (!divider || !above || !sheet) return;
     const observer = new ResizeObserver(() => {
-      const height = above.getBoundingClientRect().height;
-      const rounded = Math.ceil(height / GRID_SIZE) * GRID_SIZE;
-      divider.style.setProperty("--divider-fill", `${rounded - height}px`);
+      const top =
+        above.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top;
+      // The grid's lines are half a cell down from each row.
+      const line =
+        Math.ceil((top - GRID_SIZE / 2) / GRID_SIZE) * GRID_SIZE + GRID_SIZE / 2;
+      divider.style.setProperty("--divider-fill", `${line - top}px`);
     });
+    // The sheet too, for changes higher up that move the Scroller above.
     observer.observe(above);
+    observer.observe(sheet);
     return () => observer.disconnect();
   }, []);
 
   return (
     <hr
       ref={ref}
-      className="col-span-full w-full h-px border-0 bg-border max-lg:my-12 lg:col-[1/4] lg:-mb-px lg:mt-(--divider-fill,0px)"
+      className="col-span-full w-full h-px border-0 bg-border max-lg:my-12 lg:col-[1/4] lg:mt-(--divider-fill,0px) lg:-mb-px"
     />
   );
 }

@@ -197,32 +197,15 @@ export function useScrollerEvent(listener: ScrollerEventListener) {
   }, [listeners, listener]);
 }
 
-/**
- * Floats a figure's dev toolbar at the bottom of the screen while its Scroller
- * crosses the middle of it, so only one shows at a time.
- */
+/** Keeps a figure's dev toolbar at the bottom of the screen, within its Scroller. */
 function DevToolbar({ children }: { children: ReactNode }) {
-  const marker = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const scroller = marker.current?.parentElement;
-    if (!scroller) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setVisible(entry.isIntersecting),
-      { rootMargin: "-50% 0px" },
-    );
-    observer.observe(scroller);
-    return () => observer.disconnect();
-  }, []);
-
   return (
-    // Takes no room in the Scroller's grid: hidden, or fixed to the screen.
-    <div
-      ref={marker}
-      className={visible ? "fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-max max-w-[calc(100vw-2rem)]" : "hidden"}
-    >
-      {children}
+    // Over the whole Scroller, so it takes no room in its grid and gives the
+    // toolbar all of its height to stick in.
+    <div className="pointer-events-none absolute inset-0 z-50 flex flex-col justify-end items-center pb-4">
+      <div className="pointer-events-auto sticky bottom-4 w-max max-w-[calc(100vw-2rem)]">
+        {children}
+      </div>
     </div>
   );
 }
@@ -291,7 +274,7 @@ export function Scroller({ children, figure, devToolbar }: ScrollerProps) {
       <div
         className={cn(
           "[--scroller-gutter-size:32px] [--scroller-padding:calc(var(--spacing)*8)] [--scroller-figure-padding:calc(var(--scroller-padding)*2)]",
-          "grid grid-cols-1 w-full",
+          "relative grid grid-cols-1 w-full",
           inset
             ? "lg:grid-cols-[minmax(0,1fr)_var(--scroller-gutter-size)_minmax(0,1fr)]"
             : "lg:grid-cols-[var(--scroller-gutter-size)_minmax(0,1fr)_minmax(0,1fr)_var(--scroller-gutter-size)] lg:my-18 first:mt-0 last:mb-0 [&:has(+_[data-scroller])]:mb-0 [[data-scroller]+&]:-mt-2 lg:relative lg:z-1 lg:bg-gray-1 lg:divide-x lg:divide-border lg:shadow max-w-[calc(120ch+var(--scroller-padding)*4+var(--scroller-gutter-size)*2)] mx-auto",
@@ -429,6 +412,9 @@ function InlineFigure({
     [index, slot, listeners, availableEvents],
   );
 
+  // A Scroller with an empty figure has nothing to show between its text.
+  if (!figure) return null;
+
   return (
     <ScrollerContext value={state}>
       {/* Stretched to the screen's edges on a darker background. */}
@@ -473,7 +459,9 @@ function ScrollerSection({
     <SectionProvider value={{ index, inlineListeners }}>
       <section
         className={cn(
-          "lg:min-h-[45vh] grid gap-y-6 auto-rows-min",
+          "grid gap-y-6 auto-rows-min",
+          // Room for the figure to be seen beside the section, if there is one.
+          figure && "lg:min-h-[45vh]",
           !inset && "lg:col-start-2",
         )}
         ref={sectionRef}

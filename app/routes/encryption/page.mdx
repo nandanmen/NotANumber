@@ -92,9 +92,22 @@ This approach is called the **one-time pad** and is [mathematically proven to be
 
 </ScrollerGroup>
 
-<Scroller figure={<VigenereCipher />}>
+<ScrollerGroup>
+
+<Scroller figure={null}>
 
 ## Generating Keys
+
+Since the one-time pad is unbreakable, our goal with our encryption algorithm is to get something _like_ a one-time pad while still keeping it practical. For a one-time pad to work, the key needs to be:
+
+1. As long as the message we're sending, and;
+2. Unique across messages.
+
+In the real world, this means we need a way to _generate_ keys every time we want to send a message.
+
+</Scroller>
+
+<Scroller figure={<VigenereCipher />}>
 
 ### Hiding patterns
 
@@ -117,3 +130,5 @@ The text is typically much longer than the key itself, in which case the key is 
 **The repeating pattern of the key is the primary flaw in the Vigenère cipher**. We didn't eliminate patterns altogether; we've merely replaced the data's pattern with another. Once the length of the pattern is found, we can decode the message by breaking the Caesar cipher.
 
 </Scroller>
+
+</ScrollerGroup>
