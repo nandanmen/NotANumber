@@ -1,10 +1,22 @@
-import { type RouteConfig, index, layout, route } from "@react-router/dev/routes";
+import { type RouteConfig, index, layout, prefix, route } from "@react-router/dev/routes";
 
 const main = "routes/(main)";
 const articleGrid = `${main}/(article-grid)`;
 const svgPaths = "routes/svg-paths";
 
+// Pages for working on the site. Production builds leave their routes out, so
+// they only exist on the local dev server.
+const devRoutes =
+  process.env.NODE_ENV === "production"
+    ? []
+    : prefix("__dev", [
+        route("components", "routes/__dev/components/route.tsx"),
+        route("animator/:animation", "routes/__dev/animator/route.tsx"),
+      ]);
+
 export default [
+  ...devRoutes,
+
   layout(`${main}/layout.tsx`, [
     index(`${main}/page.tsx`),
     layout(`${articleGrid}/layout.tsx`, [

@@ -1,5 +1,6 @@
 import {
   Children,
+  Fragment,
   type ReactNode,
   type Dispatch,
   type SetStateAction,
@@ -47,9 +48,20 @@ const SectionProvider = createContext<Section | null>(null);
 // The small-screen figure copy that the controls inside drive.
 const FigureSlotContext = createContext(0);
 
+/**
+ * How Scrollers inside draw themselves on large screens. "card" (the default):
+ * a raised surface of their own, with a hole margin down each side. "inset":
+ * flat, with an empty column between the text and the figure, for a page that
+ * draws the surface and its hole margins itself, and dashed lines between
+ * sections.
+ */
+export const ScrollerLayoutContext = createContext<"card" | "inset">("card");
+
 type ScrollerProps = {
   children: ReactNode;
   figure: ReactNode;
+  /** Controls for putting the figure in any of its states. Dev only. */
+  devToolbar?: ReactNode;
 };
 
 // Matches Tailwind's `lg` breakpoint, where the figure sits beside the text.
@@ -183,10 +195,41 @@ export function useScrollerEvent(listener: ScrollerEventListener) {
 }
 
 /**
+ * Floats a figure's dev toolbar at the bottom of the screen while its Scroller
+ * crosses the middle of it, so only one shows at a time.
+ */
+function DevToolbar({ children }: { children: ReactNode }) {
+  const marker = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const scroller = marker.current?.parentElement;
+    if (!scroller) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setVisible(entry.isIntersecting),
+      { rootMargin: "-50% 0px" },
+    );
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    // Takes no room in the Scroller's grid: hidden, or fixed to the screen.
+    <div
+      ref={marker}
+      className={visible ? "fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-max max-w-[calc(100vw-2rem)]" : "hidden"}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
  * Presents MDX sections beside a sticky figure. Horizontal rules in children
  * delimit sections, so MDX's `---` syntax can be used as the separator.
  */
-export function Scroller({ children, figure }: ScrollerProps) {
+export function Scroller({ children, figure, devToolbar }: ScrollerProps) {
+  const inset = useContext(ScrollerLayoutContext) === "inset";
   const sections = useMemo(() => splitSections(children), [children]);
   const sectionElements = useRef<Array<HTMLElement | null>>([]);
 
@@ -241,29 +284,51 @@ export function Scroller({ children, figure }: ScrollerProps) {
       <div
         className={cn(
           "[--scroller-gutter-size:32px] [--scroller-padding:calc(var(--spacing)*8)] [--scroller-figure-padding:calc(var(--scroller-padding)*2)]",
-          "grid grid-cols-1 lg:grid-cols-[var(--scroller-gutter-size)_minmax(0,1fr)_minmax(0,1fr)_var(--scroller-gutter-size)] lg:my-18 first:mt-0 last:mb-0 [&:has(+_[data-scroller])]:mb-0 [[data-scroller]+&]:-mt-2 lg:bg-gray-2 lg:divide-x lg:divide-border lg:shadow w-full max-w-[calc(120ch+var(--scroller-padding)*4+var(--scroller-gutter-size)*2)] mx-auto",
+          "grid grid-cols-1 w-full",
+          inset
+            ? "lg:grid-cols-[minmax(0,1fr)_var(--scroller-gutter-size)_minmax(0,1fr)]"
+            : "lg:grid-cols-[var(--scroller-gutter-size)_minmax(0,1fr)_minmax(0,1fr)_var(--scroller-gutter-size)] lg:my-18 first:mt-0 last:mb-0 [&:has(+_[data-scroller])]:mb-0 [[data-scroller]+&]:-mt-2 lg:relative lg:z-1 lg:bg-gray-1 lg:divide-x lg:divide-border lg:shadow max-w-[calc(120ch+var(--scroller-padding)*4+var(--scroller-gutter-size)*2)] mx-auto",
         )}
         data-scroller
         data-full-width
       >
-        <PaperGutter />
-        <div className="grid grid-cols-[minmax(0,60ch)] justify-center gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,60ch)] lg:gap-y-24 lg:p-12 xl:gap-y-32 xl:p-16">
+        {!inset && <PaperGutter />}
+        <div
+          className={cn(
+            "grid grid-cols-[minmax(0,60ch)] justify-center gap-y-12",
+            inset
+              ? "lg:justify-start lg:gap-y-16 lg:px-14 lg:py-16"
+              : "lg:grid-cols-[minmax(0,1fr)_minmax(0,60ch)] lg:gap-y-24 lg:p-12 xl:gap-y-32 xl:p-16",
+          )}
+        >
           {sections.map((section, index) => (
-            <ScrollerSection
-              figure={figure}
-              index={index}
+            <Fragment
               // biome-ignore lint/suspicious/noArrayIndexKey: <explanation>
               key={index}
-              sectionRef={(element) => {
-                sectionElements.current[index] = element;
-              }}
             >
-              {section}
-            </ScrollerSection>
+              {inset && index > 0 && (
+                <hr className="hidden lg:block border-0 border-t border-dashed border-black/10" />
+              )}
+              <ScrollerSection
+                figure={figure}
+                index={index}
+                inset={inset}
+                sectionRef={(element) => {
+                  sectionElements.current[index] = element;
+                }}
+              >
+                {section}
+              </ScrollerSection>
+            </Fragment>
           ))}
         </div>
+        {/* The page draws the hole margin that runs down this column. */}
+        {inset && <div aria-hidden="true" className="hidden lg:block" />}
         <figure
-          className="hidden lg:block min-w-0 p-(--scroller-padding) lg:py-12 xl:py-16"
+          className={cn(
+            "hidden lg:block min-w-0 p-(--scroller-padding)",
+            inset ? "lg:py-16" : "lg:py-12 xl:py-16",
+          )}
           style={{ containerType: "inline-size" }}
         >
           {/* Sticks while the text scrolls, and comes to rest the same
@@ -272,7 +337,8 @@ export function Scroller({ children, figure }: ScrollerProps) {
             {figure}
           </div>
         </figure>
-        <PaperGutter />
+        {!inset && <PaperGutter />}
+        {import.meta.env.DEV && devToolbar && <DevToolbar>{devToolbar}</DevToolbar>}
       </div>
     </ScrollerContext>
   );
@@ -358,7 +424,7 @@ function InlineFigure({
   return (
     <ScrollerContext value={state}>
       {/* Stretched to the screen's edges on a darker background. */}
-      <div className="lg:hidden [container-type:inline-size] mx-[calc(50%-50vw)] bg-gray-3 py-8">
+      <div className="lg:hidden [container-type:inline-size] mx-[calc(50%-50vw)] bg-gray-1 py-8">
         {/* flow-root keeps a figure's negative margins (trimming empty space)
             from pulling this box up over the text around it. */}
         <div className="relative flow-root [--grid-size:12.5cqw]">{figure}</div>
@@ -371,11 +437,13 @@ function ScrollerSection({
   children,
   figure,
   index,
+  inset,
   sectionRef,
 }: {
   children: ReactNode;
   figure: ReactNode;
   index: number;
+  inset: boolean;
   sectionRef: (element: HTMLElement | null) => void;
 }) {
   const listenersBySlot = useRef(
@@ -396,7 +464,10 @@ function ScrollerSection({
   return (
     <SectionProvider value={{ index, inlineListeners }}>
       <section
-        className="lg:min-h-[45vh] grid gap-y-6 auto-rows-min lg:col-start-2"
+        className={cn(
+          "lg:min-h-[45vh] grid gap-y-6 auto-rows-min",
+          !inset && "lg:col-start-2",
+        )}
         ref={sectionRef}
       >
         {placeInlineFigures(children, (slot) => (

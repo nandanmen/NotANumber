@@ -183,20 +183,9 @@
       background: var(--color-gray7);
       padding: 2px;
       font-size: 0.875rem;
-      @variant dark {
-        background: var(--color-gray4);
-      }
     }
     & [data-theme="dark"] {
       display: none;
-    }
-    @variant dark {
-      & [data-theme="light"] {
-        display: none;
-      }
-      & [data-theme="dark"] {
-        display: revert;
-      }
     }
     & [data-rehype-pretty-code-fragment] pre,
     & > pre {
@@ -210,10 +199,6 @@
       overflow-x: auto;
       background: var(--color-gray4);
       position: relative;
-      @variant dark {
-        border-color: var(--color-gray6);
-        background: var(--color-gray2);
-      }
     }
     & blockquote {
       padding-left: --spacing(4);
@@ -230,5 +215,40 @@
     & [data-rehype-pretty-code-fragment] > pre {
       margin-bottom: --spacing(4);
     }
+  }
+}
+
+/*
+  Crop marks: a 1px line along each edge that runs past the corners by
+  --crop-mark-overhang, like the trim lines on a printer's proof. Drawn on a
+  pseudo-element so the lines can sit outside the box; give a box that
+  clips its overflow (e.g. a scrolling <pre>) a wrapper with this instead.
+*/
+@utility crop-marks {
+  --crop-mark-overhang: 4px;
+  --crop-mark-color: rgb(0 0 0 / 0.12);
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--crop-mark-overhang) * -1);
+    pointer-events: none;
+    background-image:
+      linear-gradient(var(--crop-mark-color), var(--crop-mark-color)),
+      linear-gradient(var(--crop-mark-color), var(--crop-mark-color)),
+      linear-gradient(var(--crop-mark-color), var(--crop-mark-color)),
+      linear-gradient(var(--crop-mark-color), var(--crop-mark-color));
+    background-size:
+      100% var(--crop-mark-width, 1px),
+      100% var(--crop-mark-width, 1px),
+      var(--crop-mark-width, 1px) 100%,
+      var(--crop-mark-width, 1px) 100%;
+    background-position:
+      0 var(--crop-mark-overhang),
+      0 calc(100% - var(--crop-mark-overhang)),
+      var(--crop-mark-overhang) 0,
+      calc(100% - var(--crop-mark-overhang)) 0;
+    background-repeat: no-repeat;
   }
 }

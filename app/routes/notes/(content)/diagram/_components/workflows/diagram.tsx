@@ -106,7 +106,7 @@ function ExpandableStep({
         <motion.div
           ref={containerRef}
           className={cn(
-            "overflow-hidden border border-neutral-300 dark:border-neutral-600 border-dashed rounded-2xl bg-neutral-200/30 dark:bg-neutral-800/30 flex items-start justify-center",
+            "overflow-hidden border border-neutral-300 border-dashed rounded-2xl bg-neutral-200/30 flex items-start justify-center",
             containerBox
               ? "relative"
               : "absolute -inset-[9px] -bottom-[3px] -top-1",
@@ -402,7 +402,7 @@ function WorkflowLoopNode({ node }: { node: LoopNode }) {
       {expanded && (
         <div
           className={cn(
-            "absolute top-[15px] bottom-[5px] right-0 border border-black/20 border-dashed rounded-2xl  dark:bg-neutral-800/30",
+            "absolute top-[15px] bottom-[5px] right-0 border border-black/20 border-dashed rounded-2xl ",
             expanded ? "-left-4 -right-4" : "-left-3 -right-3",
           )}
         />
@@ -545,10 +545,10 @@ export function WorkflowDiagram({
           {
             "--connector-height": "50px",
             "--color-connector": runtime
-              ? "light-dark(var(--color-neutral-300), var(--color-neutral-700))"
-              : "light-dark(var(--color-neutral-400), var(--color-neutral-600))",
+              ? "var(--color-neutral-300)"
+              : "var(--color-neutral-400)",
             "--color-connector-active":
-              "light-dark(var(--color-neutral-500), var(--color-neutral-300))",
+              "var(--color-neutral-500)",
           } as CSSProperties
         }
       >

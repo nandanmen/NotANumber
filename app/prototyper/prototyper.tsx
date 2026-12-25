@@ -182,7 +182,7 @@ function EditableValue({
         const parsed = parseSpacingInput(next);
         if (parsed) onCommit(parsed);
       }}
-      className="w-full bg-transparent rounded-md border-0 px-1.5 text-left text-neutral-900 dark:text-neutral-100 outline-none text-xs h-6"
+      className="w-full bg-transparent rounded-md border-0 px-1.5 text-left text-neutral-900 outline-none text-xs h-6"
     />
   );
 }
@@ -197,7 +197,7 @@ function Input({
   onIconDrag?: (e: React.MouseEvent) => void;
 }) {
   return (
-    <div className="flex bg-neutral-100 dark:bg-neutral-800 h-6 rounded px-1 focus-within:ring-1 focus-within:ring-blue-500 gap-0.5">
+    <div className="flex bg-neutral-100 h-6 rounded px-1 focus-within:ring-1 focus-within:ring-blue-500 gap-0.5">
       <span
         className="flex items-center justify-center shrink-0 text-neutral-400"
         style={{ cursor: onIconDrag ? "ew-resize" : undefined }}
@@ -249,9 +249,9 @@ function SpacingBlock({
   tailwindClasses?: string[];
 }) {
   return (
-    <li className="border-b border-neutral-200 dark:border-neutral-700 px-3.5 py-2.5 space-y-1.5">
+    <li className="border-b border-neutral-200 px-3.5 py-2.5 space-y-1.5">
       <div className="flex items-center justify-between gap-2 font-sans">
-        <span className="text-xs font-medium capitalize text-neutral-500 dark:text-neutral-400">
+        <span className="text-xs font-medium capitalize text-neutral-500">
           {label}
         </span>
         {tailwindClasses && tailwindClasses.length > 0 && (
@@ -259,7 +259,7 @@ function SpacingBlock({
             {tailwindClasses.map((cls) => (
               <span
                 key={cls}
-                className="rounded font-mono text-[10px] text-neutral-500 dark:text-neutral-400"
+                className="rounded font-mono text-[10px] text-neutral-500"
               >
                 {cls}
               </span>
@@ -371,12 +371,12 @@ function DisplayBlock({ decls }: { decls: CSSDeclaration[] }) {
   const gapY = get("row-gap") !== "—" ? get("row-gap") : get("gap");
 
   const lbl =
-    "text-[9px] uppercase tracking-widest text-neutral-500 dark:text-neutral-400";
+    "text-[9px] uppercase tracking-widest text-neutral-500";
 
   return (
-    <li className="border-b border-neutral-200 dark:border-neutral-700 px-3.5 py-2 font-mono text-[11px]">
+    <li className="border-b border-neutral-200 px-3.5 py-2 font-mono text-[11px]">
       <div className={cn(lbl, "mb-1.5")}>display</div>
-      <div className="mb-1.5 text-neutral-900 dark:text-neutral-100">
+      <div className="mb-1.5 text-neutral-900">
         {display}
       </div>
 
@@ -385,13 +385,13 @@ function DisplayBlock({ decls }: { decls: CSSDeclaration[] }) {
           {isFlex && (
             <>
               <div className="flex justify-between">
-                <span className="text-neutral-500 dark:text-neutral-400">
+                <span className="text-neutral-500">
                   align-items
                 </span>
                 <span>{get("align-items")}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-neutral-500 dark:text-neutral-400">
+                <span className="text-neutral-500">
                   justify-content
                 </span>
                 <span>{get("justify-content")}</span>
@@ -401,7 +401,7 @@ function DisplayBlock({ decls }: { decls: CSSDeclaration[] }) {
           {isGrid && (
             <>
               <div className="flex justify-between">
-                <span className="text-neutral-500 dark:text-neutral-400">
+                <span className="text-neutral-500">
                   grid-template-columns
                 </span>
                 <span className="break-all text-right ml-2">
@@ -409,7 +409,7 @@ function DisplayBlock({ decls }: { decls: CSSDeclaration[] }) {
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-neutral-500 dark:text-neutral-400">
+                <span className="text-neutral-500">
                   grid-template-rows
                 </span>
                 <span className="break-all text-right ml-2">
@@ -419,7 +419,7 @@ function DisplayBlock({ decls }: { decls: CSSDeclaration[] }) {
             </>
           )}
           <div className="flex justify-between">
-            <span className="text-neutral-500 dark:text-neutral-400">gap</span>
+            <span className="text-neutral-500">gap</span>
             <span>{gapX === gapY ? gapX : `${gapX} / ${gapY}`}</span>
           </div>
         </div>
@@ -768,7 +768,7 @@ export const Prototyper = () => {
       {panelOpen && inspected && (
         <div
           ref={refs.setFloating}
-          className="z-[99998] overflow-hidden flex flex-col rounded-xl ring-1 ring-black/15 dark:ring-neutral-800 bg-white dark:bg-neutral-900 shadow-2xl text-sm"
+          className="z-[99998] overflow-hidden flex flex-col rounded-xl ring-1 ring-black/15 bg-white shadow-2xl text-sm"
           style={{
             ...floatingStyles,
             width: 320,
@@ -782,7 +782,7 @@ export const Prototyper = () => {
             </li>
             {/* Tailwind classes — grouped under a single "Tailwind" header */}
             <li>
-              <div className="sticky top-0 border-b border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 px-3.5 py-2 font-medium text-neutral-500 dark:text-neutral-400">
+              <div className="sticky top-0 border-b border-neutral-200 bg-neutral-50 px-3.5 py-2 font-medium text-neutral-500">
                 Tailwind
               </div>
               <ul className="ml-0 font-mono">
@@ -869,16 +869,16 @@ export const Prototyper = () => {
                       {otherRows.map(({ prop, value }) => (
                         <li
                           key={prop}
-                          className="flex flex-wrap border-b border-neutral-200 dark:border-neutral-700 px-3.5 py-2"
+                          className="flex flex-wrap border-b border-neutral-200 px-3.5 py-2"
                         >
-                          <span className="text-neutral-500 dark:text-neutral-400 flex-grow min-w-1/2">
+                          <span className="text-neutral-500 flex-grow min-w-1/2">
                             {prop}
                           </span>
                           <span className="flex min-w-1/2 shrink-0 items-center justify-end gap-1 break-all">
                             {COLOR_PROPS.has(prop) &&
                               !TRANSPARENT.has(value) && (
                                 <span
-                                  className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm border border-neutral-200 dark:border-neutral-700"
+                                  className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm border border-neutral-200"
                                   style={{ background: value }}
                                 />
                               )}
@@ -896,9 +896,9 @@ export const Prototyper = () => {
             {inspected.computedStyles.length > 0 && (
               <li>
                 <details>
-                  <summary className="sticky top-0 cursor-pointer border-b border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 px-3.5 py-2 font-medium text-neutral-500 dark:text-neutral-400 list-none flex items-center justify-between">
+                  <summary className="sticky top-0 cursor-pointer border-b border-neutral-200 bg-neutral-50 px-3.5 py-2 font-medium text-neutral-500 list-none flex items-center justify-between">
                     Computed
-                    <span className="normal-case font-normal tracking-normal text-neutral-500 dark:text-neutral-400">
+                    <span className="normal-case font-normal tracking-normal text-neutral-500">
                       {inspected.computedStyles.reduce(
                         (n, g) =>
                           n +
@@ -920,24 +920,24 @@ export const Prototyper = () => {
                     if (filteredRows.length === 0) return null;
                     return (
                       <div key={group}>
-                        <div className="border-b border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 px-3.5 py-2 font-medium text-neutral-500 dark:text-neutral-400">
+                        <div className="border-b border-neutral-200 bg-neutral-50 px-3.5 py-2 font-medium text-neutral-500">
                           {group}
                         </div>
                         <ul className="ml-0 font-mono">
                           {filteredRows.map(({ prop, value }) => (
                             <li
                               key={prop}
-                              className="grid border-b border-neutral-200 dark:border-neutral-700 px-3.5 py-2"
+                              className="grid border-b border-neutral-200 px-3.5 py-2"
                               style={{ gridTemplateColumns: "1fr 1fr" }}
                             >
-                              <span className="text-neutral-500 dark:text-neutral-400">
+                              <span className="text-neutral-500">
                                 {prop}
                               </span>
                               <span className="flex items-center justify-end gap-1 break-all text-right">
                                 {COLOR_PROPS.has(prop) &&
                                   !TRANSPARENT.has(value) && (
                                     <span
-                                      className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm border border-neutral-200 dark:border-neutral-700"
+                                      className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm border border-neutral-200"
                                       style={{ background: value }}
                                     />
                                   )}
@@ -959,7 +959,7 @@ export const Prototyper = () => {
       {/* Toolbar */}
       <div
         ref={toolbarRef}
-        className="fixed bottom-6 right-6 z-[99999] flex select-none items-center gap-2 rounded-xl border border-neutral-200 dark:border-neutral-700 px-3 py-2 shadow-2xl"
+        className="fixed bottom-6 right-6 z-[99999] flex select-none items-center gap-2 rounded-xl border border-neutral-200 px-3 py-2 shadow-2xl"
       >
         <button
           type="button"
@@ -974,7 +974,7 @@ export const Prototyper = () => {
             "flex items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-[13px] font-medium transition-colors",
             inspectMode
               ? "border-blue-600 bg-blue-600 text-white"
-              : "border-neutral-200 dark:border-neutral-700 bg-transparent hover:bg-neutral-100 dark:hover:bg-neutral-800",
+              : "border-neutral-200 bg-transparent hover:bg-neutral-100",
           )}
           title="Toggle inspect mode (I)"
         >

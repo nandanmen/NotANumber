@@ -1,30 +1,30 @@
-Your computer talks to another computer every time you visit a webpage on the Internet. This communication isn't direct—to get data from your computer to another, the data has to pass through a bunch of other computers called *routers* that know how to get your data from your computer to the destination computer on the Internet.
+<Introduction>
+
+Your computer talks to another computer every time you visit a webpage on the Internet. This communication isn't direct—to get data from your computer to another, the data has to pass through a bunch of other computers called _routers_ that know how to get your data from your computer to the destination computer on the Internet.
 
 Generally speaking, you want that data to remain hidden and unreadable to everyone except the computer you directed the message to. This way, any malicious code in the routers won't be able to read your message.
 
-But *how* do we do this? How do we encrypt the data in a way that only my computer and the intended destination computer can understand?
+But _how_ do we do this? How do we encrypt the data in a way that only my computer and the intended destination computer can understand?
+
+</Introduction>
+
+<Scroller figure={<CaesarCipher />} devToolbar={<CaesarDevToolbar />}>
 
 ## Caesar cipher
 
-We want to turn our message into a secret code that only we and the receiver know how to decode. One way of doing that is via a **Caesar cipher**.
+We need to devise a method to turn our message into a secret code that can only be decoded using a _secret key_. One of the oldest approaches to this is the **Caesar cipher**.
 
-<Scroller figure={<CaesarCipher />}>
-
-The Caesar cipher works by shifting each letter a fixed number of spaces along the alphabet—2, for example—looping back around to A once it passes Z:
+A Caesar cipher works by shifting each letter in the text a fixed number of positions along the alphabet, looping back around to A once it passes Z.
 
 ```
-A → C
-B → D
-...
-Y → A
-Z → B
+A → C, B → D ... Y → A, Z → B
 ```
 
-Encrypting `NOT A NUMBER` through this cipher, for example, creates `PQV C PWODGT`.
+Here, we're shifting each letter by two spaces such that A is encoded as C, B is encoded as D, C as E, and so on until Z, which gets encoded as B. For example, encrypting the text `NOTANUMBER` through this cipher gives us `PQVCPWODGT`:
 
 <CaesarControls />
 
-In this cipher, the **encryption key**—the value needed to decode the message—is the amount the alphabet is shifted by. In this case, it's 2.
+In this cipher, the **secret key**—the value needed to decode the message—is the amount the alphabet is shifted by. Here, that's 2.
 
 ---
 
@@ -32,45 +32,57 @@ The receiver can now read the original message by shifting each letter back by t
 
 <CaesarDecryptControls />
 
+---
+
+While the Caesar cipher certainly works, it doesn't do a very good job of keeping your messages secret. The cipher itself is quite easy to break: the key is one of only 25 possible values (one for each letter of the alphabet, except 0) so you can simply try each one and see which message makes sense:
+
+<CaesarBreakControls />
+
 </Scroller>
 
-There are a few issues with the Caesar cipher.
-
-1. **It's very easy to crack**. In an alphabet, there are only 26 possible values for the encryption key. Someone trying to figure out what the message is could do so by simply trying out each value and seeing which one works.
-2. **It preserves patterns**. Here's the introduction of this blog post ran through the cipher. Notice that it still vaguely looks like several paragraphs and you can kind of make out where the sentences are.
-
-<EncryptedText
-  paragraphs={[
-    "Your computer talks to another computer every time you visit a webpage on the Internet. This communication isn't direct—to get data from your computer to another, the data has to pass through a bunch of other computers called routers that know how to get your data from your computer to the destination computer on the Internet.",
-    "Generally speaking, you want that data to remain hidden and unreadable to everyone except the computer you directed the message to. This way, any malicious code in the routers won't be able to read your message.",
-    "But how do we do this? How do we encrypt the data in a way that only my computer and the intended destination computer can understand?",
-  ]}
-/>
-
-Let's look at how to solve both these problems.
-
-<Scroller figure={<StrongerCiphers />}>
+<Scroller figure={<StrongerCiphers />} devToolbar={<StrongerCiphersDevToolbar />}>
 
 ### Expanding the keys
 
-One way to drastically increase the number of possible keys is to map each letter to *any other letter*. This grows the number of keys from 26 to *26!* (around 4 x 10^26, a number with 26 zeroes).
+We can make the cipher much more secure by _randomly assigning_ a letter to each letter. This drastically increases the number of keys from 25 to _26!_ (around 4 x 10^26, a number with 26 zeroes). The sheer number of keys means it's practically impossible to try out each possible combination.
 
-The sheer number of keys makes it impossible to try out each one, but patterns nevertheless still persist. For example, if we know that the letter E is the most common letter in English, we can assume that the most common encoding maps to the letter E.
+<SubstitutionControls />
+
+The caveat here is the key became larger; instead of a single number, we have to provide the entire mapping of each letter in the alphabet.
+
+This doesn't mean the cipher is unbreakable. It has one major flaw: **patterns are preserved**. For example, if the attacker knows that the message is in English, they can use statistics about the language to guess what the message is:
+
+- E makes up about ~12-13% of letters, followed by T, A, I, O and N;
+- `LL` suggests text with a repeating letter;
+- Words that match the pattern `ABCADC` isn't common;
+
+And so on.
+
+---
+
+What if, instead of mapping a letter to another letter in the alphabet, we map each letter in the _message_ to a random letter? This removes the pattern altogether: with random assignment, the same letter can be mapped to two different letters.
+
+<OneTimePadControls />
+
+This approach is called the **one-time pad** and is [mathematically proven to be unbreakable](https://en.wikipedia.org/wiki/One-time_pad#:~:text=The%20resulting%20ciphertext%20is%20impossible%20to%20decrypt%20or%20break%20if%20the%20following%20four%20conditions%20are%20met%3A). Great! Except, it's not exactly practical:
+
+- **The key is now as large as the message itself**. Writing a longer message means creating a longer key.
+- **The key can't be reused**. If the key is reused, an attacker can derive patterns by comparing multiple messages.
 
 ---
 
 ### Hiding patterns
 
-The reason the patterns keep sticking is that we're not doing anything to *change* the original data's pattern: every letter is mapped to another letter, so the frequencies of the letters don't change.
+The reason the patterns keep sticking is that we're not doing anything to _change_ the original data's pattern: every letter is mapped to another letter, so the frequencies of the letters don't change.
 
-What if the same letter is not *always* mapped to the same letter? This is the core idea behind the **Vigenère cipher**.
+What if the same letter is not _always_ mapped to the same letter? This is the core idea behind the **Vigenère cipher**.
 
 The cipher works by taking a random string of letters and using that to decide how much each letter should be shifted by.
 
 Say we want to use the word `key` as the key. To encode the text `abc`, we would:
 
 1. Start with the first letter A;
-2. Find the *alphabetic number* of the corresponding letter in the key: K is the first letter of `key`, and K is the **11th** letter of the alphabet;
+2. Find the _alphabetic number_ of the corresponding letter in the key: K is the first letter of `key`, and K is the **11th** letter of the alphabet;
 3. Shift A by 11, giving us K;
 4. A is now replaced by K;
 5. Repeat for each remaining letter in the text, mapping them to their corresponding letter in the key: B with E, C with Y.
@@ -79,19 +91,6 @@ The text is typically much longer than the key itself, in which case the key is 
 
 **The repeating pattern of the key is the primary flaw in the Vigenère cipher**. We didn't eliminate patterns altogether; we've merely replaced the data's pattern with another. Once the length of the pattern is found, we can decode the message by breaking the Caesar cipher.
 
----
-
-### An unbreakable cipher
-
-If, on the other hand, the key happens to be as long or longer than the text, then each character is shifted by a random number. There's no pattern for an attacker to work with.
-
-This approach is called the **one-time pad** and is [mathematically proven to be unbreakable](https://en.wikipedia.org/wiki/One-time_pad#:~:text=The%20resulting%20ciphertext%20is%20impossible%20to%20decrypt%20or%20break%20if%20the%20following%20four%20conditions%20are%20met%3A) as long as:
-
-1. The key is truly random;
-2. The key is never reused.
-
-Both of these conditions are rather difficult to meet in practice. If the key can never be reused, then we not only do we have to generate a new key every time we send a message, we have to also *securely send* that key to our receiver before every message.
-
 </Scroller>
 
-## Creating keys
+## Generating Keys
