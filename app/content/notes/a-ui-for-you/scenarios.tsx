@@ -39,14 +39,15 @@ import { Button, Chart, ErrorBadge, LayerCard, Legend, StatusBadge } from "./kum
  * A separate white sheet lying on the note's paper, a little wider than
  * it, so it hangs over both edges. On phones, where the paper fills the screen,
  * so does this. --bleed is how far it reaches past the text: the paper's margins
- * (see NoteMain and Paper), plus the overhang. Inside a list, it's also pulled
- * over the indent.
+ * (see NoteMain and Paper), plus 8px of overhang. Inside a list, it's also pulled
+ * over the indent, and its margins make up for the tighter gap between items, so
+ * every figure has the same space above and below.
  */
 function Figure({ label, children }: { label: string; children: ReactNode }) {
   return (
     <figure
       aria-label={label}
-      className="relative my-4 bg-white px-5 py-10 shadow-sheet sm:px-9 xl:px-16 xl:py-12 [--bleed:1.25rem] sm:[--bleed:5rem] lg:[--bleed:4rem] xl:[--bleed:11.75rem] [--indent:0rem] [li>&]:[--indent:1.5rem] mr-[calc(-1*var(--bleed))] ml-[calc(-1*var(--bleed)-var(--indent))] [li>&]:mt-8 [li>&]:mb-12"
+      className="relative my-4 bg-white px-5 py-10 shadow-sm sm:px-7 xl:px-12 xl:py-12 [--bleed:1.25rem] sm:[--bleed:4.5rem] lg:[--bleed:4rem] xl:[--bleed:10.75rem] [--indent:0rem] [li>&]:[--indent:1.5rem] mr-[calc(-1*var(--bleed))] ml-[calc(-1*var(--bleed)-var(--indent))] [li>&]:mt-10 [li>&]:mb-8 [li:last-child>&]:mb-4"
     >
       {children}
     </figure>

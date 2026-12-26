@@ -47,7 +47,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
  */
 function NoteMain({ children }: { children: ReactNode }) {
   return (
-    <main className="text-base leading-relaxed mx-auto pt-9 pb-16 max-lg:max-w-[calc(60ch+8rem)] lg:-mx-13 lg:-mt-[87px] lg:pt-0 lg:pb-32 xl:-mx-41">
+    <main className="text-base leading-relaxed mx-auto pt-9 pb-16 max-lg:max-w-[calc(60ch+8rem)] lg:-mx-14 lg:-mt-[87px] lg:pt-0 lg:pb-32 xl:-mx-41">
       <Paper>{children}</Paper>
     </main>
   );

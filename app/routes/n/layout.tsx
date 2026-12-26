@@ -28,7 +28,7 @@ export default function NotesLayout() {
       {/* From lg up, the list sits in the left gutter beside the note, whose paper
           and figures reach past its 60ch column, so its margin is as wide as theirs. It sticks where it starts, below the header. */}
       <div className="mt-9 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,60ch)_minmax(0,1fr)]">
-        <nav aria-label="Notes" className="px-5 text-base lg:sticky lg:top-29 lg:col-start-1 lg:row-start-1 lg:mr-16 lg:max-h-[calc(100dvh-7.25rem)] lg:self-start lg:overflow-y-auto lg:pr-3 lg:pb-7 lg:pl-7 xl:mr-47">
+        <nav aria-label="Notes" className="px-5 text-base lg:sticky lg:top-29 lg:col-start-1 lg:row-start-1 lg:mr-16 lg:max-h-[calc(100dvh-7.25rem)] lg:self-start lg:overflow-y-auto lg:pr-3 lg:pb-7 lg:pl-7 xl:mr-43">
           <ul className="grid gap-y-1">
             {notes.map((note) => (
               <li key={note.slug}>

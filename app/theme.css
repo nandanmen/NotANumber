@@ -220,8 +220,6 @@
 
   /* Formerly the Stitches `$sm` shadow. */
   --shadow-soft: 0 8px 16px hsla(0, 0%, 0%, 0.03);
-  /* A sheet of paper lying on another: a close shadow, then a soft lift. */
-  --shadow-sheet: 0 1px 3px rgb(0 0 0 / 0.1), 0 8px 20px -4px rgb(0 0 0 / 0.1);
 }
 
 /*
