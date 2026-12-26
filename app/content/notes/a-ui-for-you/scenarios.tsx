@@ -36,15 +36,15 @@ import { Button, Chart, ErrorBadge, LayerCard, Legend, StatusBadge } from "./kum
 */
 
 /**
- * Ruled off above and below, right across the paper between its hole margins
- * (or the screen's edges on phones). Inside a list, it's also pulled over the
- * indent.
+ * A separate white sheet lying on the note's paper, wider than the text but
+ * stopping short of the hole margins (or the screen's edges on phones). Inside a
+ * list, it's also pulled over the indent.
  */
 function Figure({ label, children }: { label: string; children: ReactNode }) {
   return (
     <figure
       aria-label={label}
-      className="relative my-4 border-y border-border px-5 py-10 sm:px-8 [--bleed:1.25rem] sm:[--bleed:2rem] xl:[--bleed:8.25rem] [--indent:0rem] [li>&]:[--indent:1.5rem] mr-[calc(-1*var(--bleed))] ml-[calc(-1*var(--bleed)-var(--indent))] [li>&]:mt-8 [li>&]:mb-12"
+      className="relative my-4 bg-white px-3 py-8 shadow-sheet sm:p-5 xl:p-8 [--bleed:0.75rem] sm:[--bleed:1rem] xl:[--bleed:7.25rem] [--indent:0rem] [li>&]:[--indent:1.5rem] mr-[calc(-1*var(--bleed))] ml-[calc(-1*var(--bleed)-var(--indent))] [li>&]:mt-8 [li>&]:mb-12"
     >
       {children}
     </figure>
