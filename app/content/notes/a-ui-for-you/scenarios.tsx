@@ -24,8 +24,8 @@ import {
 import type { ReactNode } from "react";
 import { cn } from "~/lib/cn";
 import { BeforeAfter } from "./before-after";
+import { Fastener } from "./fastener";
 import { Button, Chart, ErrorBadge, LayerCard, Legend, StatusBadge } from "./kumo";
-import { PaperClip } from "./paper-clip";
 
 /*
   A pair of small mock UIs for each scenario in the post. On the left, the chat
@@ -51,7 +51,7 @@ function Figure({ label, children }: { label: string; children: ReactNode }) {
       className="relative my-4 bg-white px-5 py-10 shadow-sm sm:px-7 xl:px-12 xl:py-12 [--bleed:1.25rem] sm:[--bleed:4.5rem] lg:[--bleed:4rem] xl:[--bleed:10.75rem] [--indent:0rem] [li>&]:[--indent:1.5rem] mr-[calc(-1*var(--bleed))] ml-[calc(-1*var(--bleed)-var(--indent))] [li>&]:mt-10 [li>&]:mb-8 [li:last-child>&]:mb-4"
     >
       {children}
-      <PaperClip seed={label} />
+      <Fastener seed={label} />
     </figure>
   );
 }
