@@ -23,7 +23,6 @@ import {
 } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { cn } from "~/lib/cn";
-import { Paper } from "~/routes/n/paper";
 import { BeforeAfter } from "./before-after";
 import { Button, Chart, ErrorBadge, LayerCard, Legend, StatusBadge } from "./kumo";
 
@@ -37,17 +36,16 @@ import { Button, Chart, ErrorBadge, LayerCard, Legend, StatusBadge } from "./kum
 */
 
 /**
- * Lays its children on paper. Bleeds past the text on both sides where there's
- * room, and to the screen's edges on phones. Inside a list, it's also pulled
- * over the indent.
+ * Reaches past the text on both sides where the paper has room. Inside a list,
+ * it's also pulled over the indent.
  */
-function PaperFigure({ label, children }: { label: string; children: ReactNode }) {
+function Figure({ label, children }: { label: string; children: ReactNode }) {
   return (
     <figure
       aria-label={label}
-      className="[--bleed:0rem] max-sm:[--bleed:1.25rem] md:[--bleed:2.25rem] xl:[--bleed:10.25rem] [--indent:0rem] [li>&]:[--indent:1.5rem] mr-[calc(-1*var(--bleed))] ml-[calc(-1*var(--bleed)-var(--indent))] [li>&]:mt-6 [li>&]:mb-8"
+      className="relative my-4 [--bleed:0rem] xl:[--bleed:6.25rem] [--indent:0rem] [li>&]:[--indent:1.5rem] mr-[calc(-1*var(--bleed))] ml-[calc(-1*var(--bleed)-var(--indent))] [li>&]:mt-8 [li>&]:mb-12"
     >
-      <Paper>{children}</Paper>
+      {children}
     </figure>
   );
 }
@@ -62,11 +60,10 @@ function Mock({
   children: ReactNode;
 }) {
   return (
-    <PaperFigure label={label}>
-      {/* Runs the whole height of the paper, like the hole margins' edges. */}
+    <Figure label={label}>
       <div
         aria-hidden="true"
-        className="absolute inset-y-0 left-1/2 -z-10 border-l border-border max-md:hidden"
+        className="absolute inset-y-0 left-1/2 border-l border-border max-md:hidden"
       />
       <div
         inert
@@ -75,7 +72,7 @@ function Mock({
         <Column title="Chat">{chat}</Column>
         <Column title="Proactive">{children}</Column>
       </div>
-    </PaperFigure>
+    </Figure>
   );
 }
 
@@ -498,7 +495,7 @@ function RecentResources({ alert }: { alert?: string }) {
 
 export function Homepage() {
   return (
-    <PaperFigure label="A homepage before and after it becomes proactive. Before: a list of recently edited resources. After: a warning that the API's latency is spiking, with a chart and two guesses. Likely, v124 is leaking connections, with buttons to roll back or open a PR with a fix. Possibly, the database is too small. A last button creates an incident.">
+    <Figure label="A homepage before and after it becomes proactive. Before: a list of recently edited resources. After: a warning that the API's latency is spiking, with a chart and two guesses. Likely, v124 is leaking connections, with buttons to roll back or open a PR with a fix. Possibly, the database is too small. A last button creates an incident.">
       <BeforeAfter
         before={
           <>
@@ -542,7 +539,7 @@ export function Homepage() {
           </>
         }
       />
-    </PaperFigure>
+    </Figure>
   );
 }
 
@@ -575,7 +572,7 @@ const DEPLOYS = [
 /** The page behind the homepage's "Create incident" button. */
 export function IncidentRoom() {
   return (
-    <PaperFigure label="An incident page generated for the API's latency spike. It lists three possible causes, likeliest first, each with its own fix: v124 is leaking connections, the database is too small, or there's more traffic. Below, charts show latency, open database connections and error rate all climbing after v124 was deployed, beside the related logs and the recent deploys, with v124 marked as the likely cause.">
+    <Figure label="An incident page generated for the API's latency spike. It lists three possible causes, likeliest first, each with its own fix: v124 is leaking connections, the database is too small, or there's more traffic. Below, charts show latency, open database connections and error rate all climbing after v124 was deployed, beside the related logs and the recent deploys, with v124 marked as the likely cause.">
       <div
         inert
         className="mx-auto select-none overflow-hidden rounded-lg bg-kumo-canvas text-sm leading-normal text-kumo-default shadow-xs ring ring-kumo-line max-md:max-w-md"
@@ -646,6 +643,6 @@ export function IncidentRoom() {
           </div>
         </div>
       </div>
-    </PaperFigure>
+    </Figure>
   );
 }

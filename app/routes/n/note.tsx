@@ -1,11 +1,12 @@
 import type { MDXProps } from "mdx/types";
-import { type ComponentType, Suspense, lazy } from "react";
+import { type ComponentType, type ReactNode, Suspense, lazy } from "react";
 import { data, isRouteErrorResponse, useLoaderData } from "react-router";
 import { articleMetadata, toMeta } from "~/lib/meta";
 import { loadNote } from "~/lib/notes";
 import ogImage from "../(main)/opengraph-image.png";
 import type { Route } from "./+types/note";
 import { noteComponents } from "./mdx-components";
+import { Paper } from "./paper";
 
 const lazyNotes = new Map<string, ComponentType<MDXProps>>();
 
@@ -38,12 +39,21 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return toMeta(articleMetadata({ title, description, path: `/n/${slug}` }), { image: ogImage });
 }
 
+/** The note's sheet of paper. From lg up it reaches past the column it's in, on both sides. */
+function NoteMain({ children }: { children: ReactNode }) {
+  return (
+    <main className="text-base leading-relaxed mx-auto pt-9 pb-16 max-lg:max-w-[calc(60ch+9rem)] lg:-mx-18 lg:pt-0 lg:pb-32 xl:-mx-41">
+      <Paper>{children}</Paper>
+    </main>
+  );
+}
+
 // Rendered inside the notes layout, so the list of notes stays around a bad link.
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const notFound = isRouteErrorResponse(error) && error.status === 404;
 
   return (
-    <main className="text-base leading-relaxed pt-16 pb-32 px-5 lg:pt-1.5 lg:px-0">
+    <NoteMain>
       <div className="max-w-[60ch] mx-auto grid gap-y-6">
         <h1 className="text-4xl font-serif">{notFound ? "Note not found" : "Oops"}</h1>
         <p>
@@ -52,7 +62,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
             : "Something went wrong loading this note."}
         </p>
       </div>
-    </main>
+    </NoteMain>
   );
 }
 
@@ -61,13 +71,13 @@ export default function Note() {
   const Content = getNoteComponent(slug);
 
   return (
-    <main className="text-base leading-relaxed pt-16 pb-32 px-5 lg:pt-1.5 lg:px-0">
+    <NoteMain>
       <article className="max-w-[60ch] mx-auto grid grid-cols-[minmax(0,1fr)] gap-y-6 [&_:not(pre)>code]:bg-white [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:rounded-sm [&_:not(pre)>code]:ring-1 [&_:not(pre)>code]:ring-black/15 [&_:not(pre)>code]:text-[0.875em]">
         <h1 className="text-4xl font-serif">{title}</h1>
         <Suspense>
           <Content components={noteComponents} />
         </Suspense>
       </article>
-    </main>
+    </NoteMain>
   );
 }

@@ -20,23 +20,24 @@ function HoleMargin({ className }: { className: string }) {
 }
 
 /**
- * A sheet of paper to lay a figure on, after the one under the encryption
+ * The sheet of paper a note is written on, after the one under the encryption
  * post's Scrollers, with a hole margin on either side. On phones it runs edge to
  * edge, without the hole margins.
  */
-export function Paper({ children, className }: { children: ReactNode; className?: string }) {
+export function Paper({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
 
   // Pad the sheet so its height is a whole number of holes. The observer
   // measures the content box, which leaves out that padding, so setting it
-  // doesn't trigger another measurement.
+  // doesn't trigger another measurement. It goes at the bottom, so it doesn't
+  // move the text.
   useLayoutEffect(() => {
     const paper = ref.current;
     if (!paper) return;
     const observer = new ResizeObserver(([entry]) => {
       const height = entry.contentRect.height;
       const rounded = Math.ceil(height / HOLE_SPACING) * HOLE_SPACING;
-      paper.style.setProperty("--paper-fill", `${(rounded - height) / 2}px`);
+      paper.style.setProperty("--paper-fill", `${rounded - height}px`);
     });
     observer.observe(paper);
     return () => observer.disconnect();
@@ -45,14 +46,11 @@ export function Paper({ children, className }: { children: ReactNode; className?
   return (
     <div
       ref={ref}
-      className={cn(
-        "relative isolate bg-gray-1 py-(--paper-fill,0px) shadow-[0_1px_3px_rgb(0_0_0/0.06)] sm:px-8",
-        className,
-      )}
+      className="relative isolate bg-gray-1 pb-(--paper-fill,0px) shadow-[0_1px_3px_rgb(0_0_0/0.06)] sm:px-8"
     >
       <HoleMargin className="left-0 border-r" />
       <HoleMargin className="right-0 border-l" />
-      <div className="px-5 py-12 sm:px-4 xl:px-8">{children}</div>
+      <div className="px-5 py-12 sm:px-10 sm:py-16">{children}</div>
     </div>
   );
 }
