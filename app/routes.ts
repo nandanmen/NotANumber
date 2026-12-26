@@ -33,6 +33,12 @@ export default [
     route("notes/diagram", "routes/notes/(content)/diagram/route.tsx"),
   ]),
 
+  // Short notes: each app/content/notes/<note>.mdx is served at /n/<note>.
+  route("n", "routes/n/layout.tsx", [
+    index("routes/n/index.tsx"),
+    route(":note", "routes/n/note.tsx"),
+  ]),
+
   // Ported from nan (github.com/nandanmen/nan), with its own full-page layout.
   route("internet", "routes/internet/route.tsx"),
 
