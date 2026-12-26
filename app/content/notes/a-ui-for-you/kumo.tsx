@@ -1,4 +1,4 @@
-import { type Icon, WarningCircleIcon } from "@phosphor-icons/react";
+import type { Icon } from "@phosphor-icons/react";
 import { type ReactNode, useId } from "react";
 import { cn } from "~/lib/cn";
 
@@ -98,33 +98,6 @@ export function StatusBadge({
 
 export function ErrorBadge({ children }: { children: ReactNode }) {
   return <span className={cn(BADGE, "bg-kumo-danger-tint text-kumo-danger")}>{children}</span>;
-}
-
-export function Banner({
-  tone,
-  title,
-  children,
-}: {
-  tone: "error" | "warning";
-  title: ReactNode;
-  children?: ReactNode;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex items-start gap-3 rounded-lg px-4 py-3",
-        tone === "error"
-          ? "bg-kumo-danger-tint text-kumo-danger"
-          : "bg-kumo-warning-tint text-kumo-warning",
-      )}
-    >
-      <WarningCircleIcon weight="fill" className="h-[1.375em] w-4 shrink-0" />
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <p className="leading-snug font-medium">{title}</p>
-        {children && <p className="text-[13px] leading-snug">{children}</p>}
-      </div>
-    </div>
-  );
 }
 
 /** A metric's name and latest value, as in the legends of Kumo's charts. */
