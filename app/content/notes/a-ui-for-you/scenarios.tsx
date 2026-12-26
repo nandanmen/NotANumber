@@ -109,11 +109,18 @@ function Chat({ question, answer }: { question?: string; answer?: string }) {
       </div>
       <div className="flex h-10 items-center justify-between rounded-lg bg-kumo-base pr-1.5 pl-3 ring ring-kumo-line">
         <span className="text-kumo-placeholder">Ask anything</span>
-        <span className="grid size-6.5 place-items-center rounded-md bg-kumo-fill text-kumo-subtle">
-          <ArrowUpIcon weight="bold" className="size-3.5" />
-        </span>
+        <SendButton />
       </div>
     </LayerCard>
+  );
+}
+
+/** Dimmed, since there's nothing to send yet. */
+function SendButton() {
+  return (
+    <span className="grid size-6.5 place-items-center rounded-md bg-kumo-fill text-kumo-subtle">
+      <ArrowUpIcon weight="bold" className="size-3.5" />
+    </span>
   );
 }
 
@@ -464,6 +471,40 @@ function Avatar() {
   return <span className="size-6 rounded-full bg-kumo-fill" />;
 }
 
+/** A whole page of the app. */
+function Screen({ children }: { children: ReactNode }) {
+  return (
+    <div
+      inert
+      className="mx-auto select-none overflow-hidden rounded-lg bg-kumo-canvas text-sm leading-normal text-kumo-default shadow-xs ring ring-kumo-line max-md:max-w-md"
+    >
+      {children}
+    </div>
+  );
+}
+
+/** The usual "chat with the app" page: an empty box, and nothing about what to put in it. */
+export function ChatWithTheApp() {
+  return (
+    <Figure label="An app's homepage that's only a chat: the question “What can I help with?” above an empty box that says “Ask anything”.">
+      <Screen>
+        <PageHeader>
+          <Avatar />
+        </PageHeader>
+        <div className="grid justify-items-center gap-6 px-4 py-20 md:py-28">
+          <p className="text-2xl font-semibold">What can I help with?</p>
+          <div className="flex h-26 w-full max-w-lg flex-col justify-between rounded-xl bg-kumo-base p-3 shadow-xs ring ring-kumo-line">
+            <span className="px-1 text-base text-kumo-placeholder">Ask anything</span>
+            <span className="self-end">
+              <SendButton />
+            </span>
+          </div>
+        </div>
+      </Screen>
+    </Figure>
+  );
+}
+
 /** A list inside a card, whose sheet has no padding of its own. */
 const LIST = "divide-y divide-kumo-hairline";
 const ROW = "flex items-center gap-3 px-4 py-2.5";
@@ -580,10 +621,7 @@ const DEPLOYS = [
 export function IncidentRoom() {
   return (
     <Figure label="An incident page generated for the API's latency spike. It lists three possible causes, likeliest first, each with its own fix: v124 is leaking connections, the database is too small, or there's more traffic. Below, charts show latency, open database connections and error rate all climbing after v124 was deployed, beside the related logs and the recent deploys, with v124 marked as the likely cause.">
-      <div
-        inert
-        className="mx-auto select-none overflow-hidden rounded-lg bg-kumo-canvas text-sm leading-normal text-kumo-default shadow-xs ring ring-kumo-line max-md:max-w-md"
-      >
+      <Screen>
         <PageHeader page="Incident #12">
           <StatusBadge tone="error">Ongoing for 20m</StatusBadge>
         </PageHeader>
@@ -649,7 +687,7 @@ export function IncidentRoom() {
             </LayerCard>
           </div>
         </div>
-      </div>
+      </Screen>
     </Figure>
   );
 }
