@@ -12,6 +12,7 @@ const devRoutes =
     : prefix("__dev", [
         route("components/:component", "routes/__dev/components/route.tsx"),
         route("animator/:animation", "routes/__dev/animator/route.tsx"),
+        route("home", "routes/__dev/home/route.tsx"),
       ]);
 
 export default [
