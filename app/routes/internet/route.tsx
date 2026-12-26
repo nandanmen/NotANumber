@@ -70,7 +70,7 @@ export default function Internet() {
                   <h3 className="text-xl font-medium">{children}</h3>
                 ),
                 ol: ({ children }: { children: ReactNode }) => (
-                  <ol className="grid list-decimal gap-y-2 pl-6 tabular-nums marker:text-gray-9">
+                  <ol className="grid list-decimal gap-y-2 pl-6 marker:text-gray-9 marker:tabular-nums">
                     {children}
                   </ol>
                 ),

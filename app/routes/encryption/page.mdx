@@ -1,0 +1,204 @@
+import {
+  CaesarBreakControls,
+  CaesarCipher,
+  CaesarControls,
+  CaesarDecryptControls,
+  CaesarDevToolbar,
+  SubstitutionControls,
+  OneTimePadControls,
+  SubstitutionCipher,
+  OneTimePad,
+  OneTimePadDevToolbar,
+  VigenereCipher,
+  ContinueButton,
+  EncryptButton,
+  VigenereSteps,
+} from "./components/caesar-cipher";
+import { FigureHere } from "~/components/article/scroller";
+import { BlockCipher } from "./components/block-cipher";
+import { EncryptedText } from "./components/encrypted-text";
+
+<Introduction>
+
+Your computer talks to another computer every time you visit a webpage on the Internet. This communication isn't direct—to get data from your computer to another, the data has to pass through a bunch of other computers called _routers_ that know how to get your data from your computer to the destination computer on the Internet.
+
+Generally speaking, you want that data to remain hidden and unreadable to everyone except the computer you directed the message to. This way, any malicious code in the routers won't be able to read your message.
+
+But _how_ do we do this? How do we encrypt the data in a way that only my computer and the intended destination computer can understand?
+
+</Introduction>
+
+<Scroller figure={<CaesarCipher />} devToolbar={<CaesarDevToolbar />}>
+
+## Simple ciphers
+
+### Caesar cipher
+
+We need to devise a method to turn our message into a secret code that can only be decoded using a _secret key_. One of the oldest approaches to this is the **Caesar cipher**.
+
+A Caesar cipher works by shifting each letter in the text a fixed number of positions along the alphabet, looping back around to A once it passes Z.
+
+```
+A → C, B → D ... Y → A, Z → B
+```
+
+Here, we're shifting each letter by two spaces such that A is encoded as C, B is encoded as D, C as E, and so on until Z, which gets encoded as B. For example, encrypting the text `NOTANUMBER` through this cipher gives us `PQVCPWODGT`:
+
+<CaesarControls />
+
+In this cipher, the **secret key**—the value needed to decode the message—is the amount the alphabet is shifted by. Here, that's 2.
+
+---
+
+The receiver can now read the original message by shifting each letter back by the same amount:
+
+<CaesarDecryptControls />
+
+---
+
+While the Caesar cipher certainly works, it doesn't do a very good job of keeping your messages secret. The cipher itself is quite easy to break: the key is one of only 25 possible values (one for each letter of the alphabet, except 0) so you can simply try each one and see which message makes sense:
+
+<CaesarBreakControls />
+
+</Scroller>
+
+<ScrollerGroup>
+
+<Scroller figure={<SubstitutionCipher />}>
+
+### Substitution ciphers
+
+We can make the cipher much more secure by _randomly assigning_ a letter to each letter. This drastically increases the number of keys from 25 to _26!_ (around 4 x 10^26, a number with 26 zeroes). The sheer number of keys means it's practically impossible to try out each possible combination.
+
+<SubstitutionControls />
+
+The caveat here is the key became larger; instead of a single number, we have to provide the entire mapping of each letter in the alphabet.
+
+This doesn't mean the cipher is unbreakable. It has one major flaw: **patterns are preserved**. For example, if the attacker knows that the message is in English, they can use statistics about the language to guess what the message is:
+
+- E makes up about ~12-13% of letters, followed by T, A, I, O and N;
+- `LL` suggests text with a repeating letter;
+- Words that match the pattern `ABCADC` isn't common;
+
+And so on.
+
+</Scroller>
+
+<Scroller figure={<OneTimePad />} devToolbar={<OneTimePadDevToolbar />}>
+
+What if, instead of mapping a letter to another letter in the alphabet, we map each letter in the _message_ to a random letter? This removes the pattern altogether: with random assignment, the same letter can be mapped to two different letters.
+
+<OneTimePadControls />
+
+This approach is called the **one-time pad** and is [mathematically proven to be unbreakable](https://en.wikipedia.org/wiki/One-time_pad#:~:text=The%20resulting%20ciphertext%20is%20impossible%20to%20decrypt%20or%20break%20if%20the%20following%20four%20conditions%20are%20met%3A). Great! Except, it's not exactly practical:
+
+- **The key is now as large as the message itself**. Writing a longer message means creating a longer key.
+- **The key can't be reused**. If the key is reused, an attacker can derive patterns by comparing multiple messages.
+
+</Scroller>
+
+</ScrollerGroup>
+
+<ScrollerGroup>
+
+<Scroller figure={null}>
+
+## Key generation
+
+Since the one-time pad is unbreakable, our goal with our encryption algorithm is to get something _like_ a one-time pad while still keeping it practical. For a one-time pad to work, the key needs to be:
+
+1. As long as the message we're sending, and;
+2. Unique across messages.
+
+In the real world, this means we need a way to _generate_ keys every time we want to send a message.
+
+Generating a key means taking a secret key and then _expanding_ it to fit the size of the message. This process needs to both:
+
+1. **Be deterministic**, so that someone _with_ the secret key can read the message;
+2. **Create random keys**, so that someone _without_ the secret key cannot read the message;
+
+This is at odds with each other: how can a method be both deterministic and produce random output? Well it can't—at least, not random in the true sense. It can, however, be random _enough_ that it becomes very difficult to break.
+
+</Scroller>
+
+<Scroller figure={<VigenereCipher />}>
+
+### Vigenère cipher
+
+One of the earliest approaches to key generation is the **Vigenère cipher**. The cipher works by combining a Caesar cipher with a secret key. Each letter of the key determines how far the corresponding letter in the message is shifted by.
+
+Let's say we want to encrypt the message `SECRET` with the secret key `BRIDGE`. Starting with the letter `S`:
+
+<VigenereSteps>
+
+1. Map `S` to the first letter of the key `B`;
+2. Shift `S` by the position of `B` in the alphabet (one, counting from zero);
+3. `S` is now replaced by `T`.
+
+</VigenereSteps>
+
+Repeat this for each letter in the message, mapping the letter `E` in the message to the letter `R` in the key, `C` to `I`, `R` to `D`, and so on.
+
+<EncryptButton />
+
+---
+
+If the message is longer than the key, the key is repeated:
+
+<ContinueButton />
+
+The Vigenère cipher is similar to the one-time pad in that the same letter in different positions can be encoded into different letters. But it's much weaker than a one-time pad in that the key repeats—once the length of the key is known, the code that's left is breakable via a Caesar cipher.
+
+</Scroller>
+
+<Scroller>
+
+### Enigma
+
+A more complicated example of key generation is the Enigma machine, famously employed by Nazi Germany during World War II.
+
+</Scroller>
+
+</ScrollerGroup>
+
+<Scroller figure={<BlockCipher />}>
+
+## Block ciphers
+
+The issue with substitution ciphers is that they nevertheless preserved patterns in the message. Vigenère repeats the shift by the length of the key, while Enigma made it impossible for a letter to encode back to itself.
+
+To get a more random message, we have to eliminate the patterns in the message as much as possible. Modern ciphers do this by chaining together simple steps (substitution, shifting and blending) over several rounds until the final result is incomprehensible.
+
+Let’s shift our attention from letters to numbers since that’s what computers operate on. Here, each number is represented as a byte in hexadecimal, with each byte representing a letter:
+
+---
+
+Modern block ciphers start by grouping the message into a 4x4 block (hence the name). For example, the string `MEET ME AT SEVEN` is shown as the following block:
+
+---
+
+First, the data is combined with the first part of the secret key using XOR\*:
+
+<FigureHere />
+
+\*XOR is an operation where the bit becomes 1 if exactly one of the input bits is 1. The beauty of XOR is it retains randomness and is reversible—doing XOR twice on a value gives you back the original value.
+
+---
+
+Second, it substitutes each byte with another in a similar way to the random alphabet substitution from earlier:
+
+---
+
+Third, each byte in the row is shifted to the left:
+
+---
+
+Fourth, each byte is blended with the other bytes in its column based on a formula:
+
+<FigureHere />
+
+This concludes the first of ten rounds of the cipher.
+
+</Scroller>
+
+## Use in the Internet

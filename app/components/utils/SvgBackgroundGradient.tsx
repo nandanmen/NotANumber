@@ -8,21 +8,21 @@ export type SvgBackgroundGradientProps = {
 export const getFillFromId = (id: string) => `url('#${id}')`;
 
 const stopStart = {
-  blue: "[stop-color:var(--color-blue4)] dark:[stop-color:var(--color-blue7)]",
+  blue: "[stop-color:var(--color-blue4)]",
   green:
-    "[stop-color:var(--color-green4)] dark:[stop-color:var(--color-green7)]",
+    "[stop-color:var(--color-green4)]",
   yellow:
-    "[stop-color:var(--color-yellow4)] dark:[stop-color:var(--color-yellow7)]",
-  red: "[stop-color:var(--color-red4)] dark:[stop-color:var(--color-red7)]",
+    "[stop-color:var(--color-yellow4)]",
+  red: "[stop-color:var(--color-red4)]",
 };
 
 const stopEnd = {
-  blue: "[stop-color:var(--color-blue6)] dark:[stop-color:var(--color-blue9)]",
+  blue: "[stop-color:var(--color-blue6)]",
   green:
-    "[stop-color:var(--color-green6)] dark:[stop-color:var(--color-green9)]",
+    "[stop-color:var(--color-green6)]",
   yellow:
-    "[stop-color:var(--color-yellow6)] dark:[stop-color:var(--color-yellow9)]",
-  red: "[stop-color:var(--color-red6)] dark:[stop-color:var(--color-red9)]",
+    "[stop-color:var(--color-yellow6)]",
+  red: "[stop-color:var(--color-red6)]",
 };
 
 export function SvgBackgroundGradient({

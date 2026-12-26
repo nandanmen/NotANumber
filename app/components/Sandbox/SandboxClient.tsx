@@ -22,7 +22,6 @@ export const Sandbox = ({ files, dependencies }: SandboxProps) => {
   return (
     <div>
       <SandpackProvider
-        className="dark:[--sp-colors-surface1:var(--color-gray2)]"
         style={
           {
             "--sp-font-mono": "var(--font-mono)",

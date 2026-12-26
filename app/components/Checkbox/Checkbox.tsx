@@ -9,7 +9,7 @@ export const Checkbox = ({ label, ...props }) => {
       <CheckboxPrimitive.Root
         {...props}
         id={id}
-        className="flex h-[22px] w-[22px] items-center justify-center rounded-[4px] border border-gray8 bg-white hover:bg-violet3 focus:border-gray12 dark:bg-gray2"
+        className="flex h-[22px] w-[22px] items-center justify-center rounded-[4px] border border-gray8 bg-white hover:bg-violet3 focus:border-gray12"
       >
         <CheckboxPrimitive.Indicator className="flex items-center justify-center">
           <FaCheck size={12} />

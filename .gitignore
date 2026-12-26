@@ -36,3 +36,11 @@ yarn-error.log*
 # Wrangler local secrets
 .dev.vars*
 !.dev.vars.example
+
+# Local tool and workspace config
+/.claude-plugin/
+/.cursor/
+/config.json
+/views.json
+/labels/
+/statuses/

@@ -27,7 +27,7 @@ export const SubscribeButton = ({ small = false }) => {
         <Dialog.Overlay className="fixed inset-0 bg-[rgba(0,0,0,0.2)] backdrop-blur-[4px]" />
         <Dialog.Content className="fixed top-[15%] left-1/2 w-[min(420px,calc(100vw-2*--spacing(8)))] -translate-x-1/2 md:top-[20%]">
           <motion.article
-            className="relative rounded-xl border border-gray12 bg-[linear-gradient(-45deg,var(--color-green6),var(--color-green4))] p-(--padding) shadow-[2px_2px_0_var(--color-gray12)] [--padding:--spacing(10)] md:[--padding:--spacing(12)] dark:border-gray1 dark:bg-[linear-gradient(-45deg,var(--color-green9),var(--color-green6))] dark:text-gray1 dark:shadow-[2px_2px_0_var(--color-gray1)]"
+            className="relative rounded-xl border border-gray12 bg-[linear-gradient(-45deg,var(--color-green6),var(--color-green4))] p-(--padding) shadow-[2px_2px_0_var(--color-gray12)] [--padding:--spacing(10)] md:[--padding:--spacing(12)]"
             initial={{ y: 20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ type: "spring", damping: 20 }}
@@ -36,7 +36,7 @@ export const SubscribeButton = ({ small = false }) => {
               <button
                 type="button"
                 aria-label="Close"
-                className="absolute -top-5 -right-5 flex h-10 w-10 items-center justify-center rounded-full border border-gray12 bg-gray3 dark:border-gray1 dark:bg-gray2 dark:text-gray12"
+                className="absolute -top-5 -right-5 flex h-10 w-10 items-center justify-center rounded-full border border-gray12 bg-gray3"
               >
                 <FaTimes />
               </button>
@@ -59,7 +59,7 @@ export const SubscribeButton = ({ small = false }) => {
                 name="email"
                 placeholder="Email"
                 required
-                className="w-full border-b border-gray12 py-2 dark:border-gray1 dark:text-gray1 dark:placeholder:text-green11"
+                className="w-full border-b border-gray12 py-2"
                 disabled={state === FormState.Loading}
                 onChange={() => dispatch(FormEvent.Change)}
               />

@@ -8,20 +8,13 @@
   existing pages keep working.
 */
 @import "@radix-ui/colors/gray.css";
-@import "@radix-ui/colors/gray-dark.css";
 @import "@radix-ui/colors/olive.css";
 @import "@radix-ui/colors/blue.css";
-@import "@radix-ui/colors/blue-dark.css";
 @import "@radix-ui/colors/green.css";
-@import "@radix-ui/colors/green-dark.css";
 @import "@radix-ui/colors/red.css";
-@import "@radix-ui/colors/red-dark.css";
 @import "@radix-ui/colors/yellow.css";
-@import "@radix-ui/colors/yellow-dark.css";
 @import "@radix-ui/colors/orange.css";
-@import "@radix-ui/colors/orange-dark.css";
 @import "@radix-ui/colors/cyan.css";
-@import "@radix-ui/colors/cyan-dark.css";
 
 @theme inline {
   --color-olive-1: var(--olive-1);
@@ -205,8 +198,8 @@
 
 @theme {
   --color-violet3: hsl(252, 96.9%, 97.4%);
-  --color-border: rgb(0 0 0 / 0.1);
-  --color-page: var(--gray-3);
+  --color-border: rgb(0 0 0 / 0.06);
+  --color-page: hsl(0 0% 96%);
   --color-surface: white;
   --color-border-strong: hsl(0, 0%, 78%);
   --color-border-soft: hsl(0, 0%, 85.8%);
@@ -222,20 +215,8 @@
   --shadow-soft: 0 8px 16px hsla(0, 0%, 0%, 0.03);
 }
 
-/*
-  Dark mode. The experiment pages (routes/legacy-layout.tsx) and the encryption
-  page use ThemeProvider, which puts `dark` on <html>. Like the old Stitches
-  `darkTheme`, it swaps the color scales for Radix's dark ones (the *-dark.css
-  imports above), so `bg-gray*` / `text-gray*` flip automatically, and `dark:`
-  handles the rest. Following Radix, dark pages sit on gray-1 with surfaces a
-  step or two lighter.
-*/
-@custom-variant dark (&:where(.dark, .dark *));
-
-.dark {
-  color-scheme: dark;
-  --color-border: rgb(255 255 255 / 0.06);
-  --color-page: var(--gray-1);
-  --color-surface: var(--gray-3);
+/* Light only: keep native controls light whatever the OS prefers. */
+:root {
+  color-scheme: light;
 }
 
