@@ -340,6 +340,15 @@ export function Scroller({ children, figure, devToolbar }: ScrollerProps) {
  */
 export type FigurePlacement = "before" | "after";
 
+/**
+ * Marks where a section's small-screen figure goes, in text with no control to
+ * put it by. It draws nothing itself.
+ */
+export function FigureHere() {
+  return null;
+}
+FigureHere.figurePlacement = "before" satisfies FigurePlacement;
+
 function figurePlacementOf(node: ReactNode): FigurePlacement | null {
   if (!isValidElement<{ children?: ReactNode }>(node)) return null;
 

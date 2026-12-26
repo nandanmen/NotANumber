@@ -10,9 +10,12 @@ import {
   OneTimePad,
   OneTimePadDevToolbar,
   VigenereCipher,
+  ContinueButton,
   EncryptButton,
   VigenereSteps,
 } from "./components/caesar-cipher";
+import { FigureHere } from "~/components/article/scroller";
+import { BlockCipher } from "./components/block-cipher";
 import { EncryptedText } from "./components/encrypted-text";
 
 <Introduction>
@@ -27,7 +30,9 @@ But _how_ do we do this? How do we encrypt the data in a way that only my comput
 
 <Scroller figure={<CaesarCipher />} devToolbar={<CaesarDevToolbar />}>
 
-## Caesar cipher
+## Simple ciphers
+
+### Caesar cipher
 
 We need to devise a method to turn our message into a secret code that can only be decoded using a _secret key_. One of the oldest approaches to this is the **Caesar cipher**.
 
@@ -61,7 +66,7 @@ While the Caesar cipher certainly works, it doesn't do a very good job of keepin
 
 <Scroller figure={<SubstitutionCipher />}>
 
-### Expanding the keys
+### Substitution ciphers
 
 We can make the cipher much more secure by _randomly assigning_ a letter to each letter. This drastically increases the number of keys from 25 to _26!_ (around 4 x 10^26, a number with 26 zeroes). The sheer number of keys means it's practically impossible to try out each possible combination.
 
@@ -98,7 +103,7 @@ This approach is called the **one-time pad** and is [mathematically proven to be
 
 <Scroller figure={null}>
 
-## Generating Keys
+## Key generation
 
 Since the one-time pad is unbreakable, our goal with our encryption algorithm is to get something _like_ a one-time pad while still keeping it practical. For a one-time pad to work, the key needs to be:
 
@@ -136,6 +141,64 @@ Repeat this for each letter in the message, mapping the letter `E` in the messag
 
 <EncryptButton />
 
+---
+
+If the message is longer than the key, the key is repeated:
+
+<ContinueButton />
+
+The Vigenère cipher is similar to the one-time pad in that the same letter in different positions can be encoded into different letters. But it's much weaker than a one-time pad in that the key repeats—once the length of the key is known, the code that's left is breakable via a Caesar cipher.
+
+</Scroller>
+
+<Scroller>
+
+### Enigma
+
+A more complicated example of key generation is the Enigma machine, famously employed by Nazi Germany during World War II.
+
 </Scroller>
 
 </ScrollerGroup>
+
+<Scroller figure={<BlockCipher />}>
+
+## Block ciphers
+
+The issue with substitution ciphers is that they nevertheless preserved patterns in the message. Vigenère repeats the shift by the length of the key, while Enigma made it impossible for a letter to encode back to itself.
+
+To get a more random message, we have to eliminate the patterns in the message as much as possible. Modern ciphers do this by chaining together simple steps (substitution, shifting and blending) over several rounds until the final result is incomprehensible.
+
+Let’s shift our attention from letters to numbers since that’s what computers operate on. Here, each number is represented as a byte in hexadecimal, with each byte representing a letter:
+
+---
+
+Modern block ciphers start by grouping the message into a 4x4 block (hence the name). For example, the string `MEET ME AT SEVEN` is shown as the following block:
+
+---
+
+First, the data is combined with the first part of the secret key using XOR\*:
+
+<FigureHere />
+
+\*XOR is an operation where the bit becomes 1 if exactly one of the input bits is 1. The beauty of XOR is it retains randomness and is reversible—doing XOR twice on a value gives you back the original value.
+
+---
+
+Second, it substitutes each byte with another in a similar way to the random alphabet substitution from earlier:
+
+---
+
+Third, each byte in the row is shifted to the left:
+
+---
+
+Fourth, each byte is blended with the other bytes in its column based on a formula:
+
+<FigureHere />
+
+This concludes the first of ten rounds of the cipher.
+
+</Scroller>
+
+## Use in the Internet

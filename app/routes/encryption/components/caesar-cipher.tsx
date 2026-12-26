@@ -1538,6 +1538,9 @@ function DevControls() {
 
 export const CaesarDevToolbar = import.meta.env.DEV ? DevControls : () => null;
 
+// On small screens, the figure shows up right below its slider.
+CaesarControls.figurePlacement = "after" satisfies FigurePlacement;
+
 /** The receiver's controls: the same shift, run backwards to undo it. */
 export function CaesarDecryptControls() {
   const [shift, setShift] = useAtom(decryptShiftAtom);
@@ -1563,6 +1566,8 @@ export function CaesarDecryptControls() {
     </div>
   );
 }
+
+CaesarDecryptControls.figurePlacement = "after" satisfies FigurePlacement;
 
 const MAX_SHIFT = ALPHABET.length - 1;
 
@@ -1599,6 +1604,8 @@ export function CaesarBreakControls() {
     </div>
   );
 }
+
+CaesarBreakControls.figurePlacement = "after" satisfies FigurePlacement;
 
 /** The Caesar figure's play button, shared by both of its sections. */
 function CaesarPlayButton({ disabled }: { disabled: boolean }) {
@@ -1842,10 +1849,10 @@ const walkShownAtom = atom(0);
 // How long after the plain letter the key letter fills, in seconds.
 const KEY_STAGGER = 0.3;
 const WALK_STEP_MS = 750;
-// Where the "Encrypt" button has got to: a letter, and which of the article's
-// three steps it's on. It stays on the last one once it's run out, and is null
-// until pressed.
-type Encrypting = { index: number; stage: number; running: boolean };
+// Where the article's encrypting buttons have got to: a message, a letter of it,
+// and which of the three steps that letter is on. It stays on the last one once
+// it's run out, and is null until a button is pressed.
+type Encrypting = { message: string; index: number; stage: number; running: boolean };
 const encryptAtom = atom(null as Encrypting | null);
 
 /**
@@ -1857,8 +1864,19 @@ export function VigenereSteps({ children }: { children: ReactNode }) {
   const items = listItems(children);
   const [{ step, playing }, setWalk] = useAtom(walkAtom);
   const setShown = useSetAtom(walkShownAtom);
-  const setEncrypting = useSetAtom(encryptAtom);
+  const [encrypting, setEncrypting] = useAtom(encryptAtom);
 
+  useEffect(() => {
+    if (!encrypting?.running) return;
+    const { message, index, stage } = encrypting;
+    const timeout = setTimeout(() => {
+      if (stage < 3) setEncrypting({ ...encrypting, stage: stage + 1 });
+      else if (index < message.length - 1) setEncrypting({ ...encrypting, index: index + 1, stage: 1 });
+      else setEncrypting({ ...encrypting, running: false });
+    }, WALK_STEP_MS);
+    return () => clearTimeout(timeout);
+  }, [encrypting, setEncrypting]);
+  useEffect(() => () => setEncrypting(null), [setEncrypting]);
   useEffect(() => {
     if (!playing) return;
     const timeout = setTimeout(
@@ -1896,26 +1914,14 @@ export function VigenereSteps({ children }: { children: ReactNode }) {
 }
 
 /**
- * Carries the encryption on from the letter the article's steps work through:
- * each of the rest goes through the same three, in the figure.
+ * Runs the letters of `message` from `from` on through the article's three
+ * steps, in the figure.
  */
-export function EncryptButton() {
+function RunButton({ message, from, children }: { message: string; from: number; children: ReactNode }) {
   const [encrypting, setEncrypting] = useAtom(encryptAtom);
   const setWalk = useSetAtom(walkAtom);
   const active = useIsSectionActive();
-  const running = encrypting?.running ?? false;
-
-  useEffect(() => {
-    if (!encrypting?.running) return;
-    const { index, stage } = encrypting;
-    const timeout = setTimeout(() => {
-      if (stage < 3) setEncrypting({ index, stage: stage + 1, running: true });
-      else if (index < VIGENERE_MESSAGE.length - 1) setEncrypting({ index: index + 1, stage: 1, running: true });
-      else setEncrypting({ index, stage, running: false });
-    }, WALK_STEP_MS);
-    return () => clearTimeout(timeout);
-  }, [encrypting, setEncrypting]);
-  useEffect(() => () => setEncrypting(null), [setEncrypting]);
+  const running = encrypting !== null && encrypting.running && encrypting.message === message;
 
   return (
     <CropButton
@@ -1923,20 +1929,43 @@ export function EncryptButton() {
       disabled={!active}
       onClick={() => {
         setWalk({ step: 0, playing: false });
-        // The first letter is the steps' own.
-        setEncrypting(running ? null : { index: 1, stage: 1, running: true });
+        setEncrypting(running ? null : { message, index: from, stage: 1, running: true });
       }}
     >
-      {running ? "Stop" : "Encrypt"}
+      {running ? "Stop" : children}
     </CropButton>
   );
 }
+
+/** Carries the encryption on from the letter the article's steps work through. */
+export function EncryptButton() {
+  return (
+    <RunButton message={VIGENERE_MESSAGE} from={1}>
+      Encrypt
+    </RunButton>
+  );
+}
+
+EncryptButton.figurePlacement = "before" satisfies FigurePlacement;
+
+/** Encrypts past the key's length, where the key starts over. */
+export function ContinueButton() {
+  return (
+    <RunButton message={VIGENERE_LONG_MESSAGE} from={VIGENERE_MESSAGE.length}>
+      Continue encrypting
+    </RunButton>
+  );
+}
+// On small screens, the figure sits right above the button that drives it.
+ContinueButton.figurePlacement = "before" satisfies FigurePlacement;
 
 // On small screens, the figure sits right above the steps.
 VigenereSteps.figurePlacement = "before" satisfies FigurePlacement;
 
 // The article's example.
 const VIGENERE_MESSAGE = "SECRET";
+// Twice as long as the key, so it goes round exactly twice.
+const VIGENERE_LONG_MESSAGE = "SECRETGARDEN";
 const VIGENERE_KEY = "BRIDGE";
 
 /**
@@ -1963,12 +1992,30 @@ function vigenere(text: string, keyText: string) {
  * the wheel to its shift.
  */
 export function VigenereCipher() {
-  const plainText = VIGENERE_MESSAGE;
+  // Beside the text, one figure follows the steps and both buttons. On small
+  // screens each has a figure of its own, which follows only that one.
+  const { activeSection, slot } = useScroller();
+  const isWide = useIsWide();
+  // The button this figure belongs to, if it's one of theirs: the second
+  // figure of the first section, or the second section's.
+  const button = isWide
+    ? null
+    : activeSection === 1
+      ? { message: VIGENERE_LONG_MESSAGE, from: VIGENERE_MESSAGE.length }
+      : slot === 1
+        ? { message: VIGENERE_MESSAGE, from: 1 }
+        : null;
+  const stored = useAtomValue(encryptAtom);
+  const followed = isWide || (button !== null && stored?.message === button.message);
+  const encrypting = followed ? stored : null;
+  const plainText = encrypting?.message ?? button?.message ?? VIGENERE_MESSAGE;
   const keyText = spreadKey(plainText, VIGENERE_KEY);
   const cipherText = vigenere(plainText, keyText);
-  const shown = useAtomValue(walkShownAtom);
+  const walked = useAtomValue(walkShownAtom);
+  // Until its button is pressed, a button's figure shows where it carries on
+  // from: the letter before, done.
+  const shown = button ? 3 : walked;
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
-  const encrypting = useAtomValue(encryptAtom);
   // Only playing the steps animates them: choosing one shows it at once. The
   // pills still animate the figure, until the steps next change it.
   const { playing } = useAtomValue(walkAtom);
@@ -1984,7 +2031,7 @@ export function VigenereCipher() {
   // Which of the article's three steps to show, and of which letter, unless a
   // character is picked.
   const walking = hoverIndex === null ? (encrypting?.stage ?? shown) : 0;
-  const letter = encrypting?.index ?? 0;
+  const letter = encrypting?.index ?? (button ? button.from - 1 : 0);
   const activeIndex = walking ? letter : hoverIndex;
   // The first step only pairs the letters, so the wheel stays where it was:
   // unturned in the article's steps, and on the letter before's shift when the
@@ -2152,7 +2199,7 @@ function TickingLetter({ plain, shift, covered, delay }: { plain: string; shift:
  * paper's grid lines cross, while the sticky figure it tops rests at the top of
  * its sheet. Nothing below lg, where there's no grid.
  */
-function useSnapToGrid(ref: React.RefObject<HTMLElement | null>) {
+export function useSnapToGrid(ref: React.RefObject<HTMLElement | null>) {
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   useEffect(() => {
     const element = ref.current;
