@@ -12,7 +12,8 @@ export default function NotesLayout() {
 
   return (
     // The page and border colors are the encryption post's, which the notes' paper is drawn for.
-    <div className="min-h-screen bg-page [--color-page:hsl(0_0%_96%)] [--color-border:rgb(0_0_0/0.06)]">
+    // Figures hang over the paper's edges, which can be the screen's, so clip them there.
+    <div className="min-h-screen overflow-x-clip bg-page [--color-page:hsl(0_0%_96%)] [--color-border:rgb(0_0_0/0.06)]">
       <header className="sticky top-0 z-10 w-full lg:p-2">
         <div className="flex items-center h-16 px-5 bg-page lg:bg-transparent">
           <div className="flex items-baseline gap-2">
@@ -25,9 +26,9 @@ export default function NotesLayout() {
         </div>
       </header>
       {/* From lg up, the list sits in the left gutter beside the note, whose paper
-          reaches past its 60ch column. It sticks where it starts, below the header. */}
+          and figures reach past its 60ch column, so its margin is as wide as theirs. It sticks where it starts, below the header. */}
       <div className="mt-9 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,60ch)_minmax(0,1fr)]">
-        <nav aria-label="Notes" className="px-5 text-base lg:sticky lg:top-29 lg:col-start-1 lg:row-start-1 lg:mr-16 lg:max-h-[calc(100dvh-7.25rem)] lg:self-start lg:overflow-y-auto lg:pr-3 lg:pb-7 lg:pl-7 xl:mr-41">
+        <nav aria-label="Notes" className="px-5 text-base lg:sticky lg:top-29 lg:col-start-1 lg:row-start-1 lg:mr-16 lg:max-h-[calc(100dvh-7.25rem)] lg:self-start lg:overflow-y-auto lg:pr-3 lg:pb-7 lg:pl-7 xl:mr-47">
           <ul className="grid gap-y-1">
             {notes.map((note) => (
               <li key={note.slug}>
