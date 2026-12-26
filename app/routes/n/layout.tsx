@@ -25,10 +25,14 @@ export default function NotesLayout() {
           </div>
         </div>
       </header>
-      {/* From lg up, the list sits in the left gutter beside the note, whose paper
-          and figures reach past its 60ch column, so its margin is as wide as theirs. It sticks where it starts, below the header. */}
-      <div className="mt-9 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,60ch)_minmax(0,1fr)]">
-        <nav aria-label="Notes" className="px-5 text-base lg:sticky lg:top-29 lg:col-start-1 lg:row-start-1 lg:mr-16 lg:max-h-[calc(100dvh-7.25rem)] lg:self-start lg:overflow-y-auto lg:pr-3 lg:pb-7 lg:pl-7 xl:mr-43">
+      {/* From lg up, the list sits in the left gutter beside the note's paper, and
+          sticks where it starts, below the header. The paper is centered while there's
+          room. In a narrower window the left gutter stops at the width the list and
+          the logo need, so the paper moves right, into the empty gutter there, and
+          only gets narrower once that's used up. The 0.875rem on either side of the
+          paper is for figures' sheets and clips, which reach past it. */}
+      <div className="mt-9 lg:grid lg:grid-cols-[minmax(10.375rem,1fr)_minmax(0,calc(60ch+20.5rem))_minmax(0.875rem,1fr)]">
+        <nav aria-label="Notes" className="px-5 text-base lg:sticky lg:top-29 lg:col-start-1 lg:row-start-1 lg:mr-3.5 lg:max-h-[calc(100dvh-7.25rem)] lg:self-start lg:overflow-y-auto lg:pr-3 lg:pb-7 lg:pl-7">
           <ul className="grid gap-y-1">
             {notes.map((note) => (
               <li key={note.slug}>

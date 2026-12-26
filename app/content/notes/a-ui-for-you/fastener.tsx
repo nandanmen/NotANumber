@@ -75,7 +75,7 @@ function PaperClip({ onLeft, tilt, className }: FastenerProps) {
       fill="none"
       // 6px past the edge: the 5 units to the right of it, at 1.2px each.
       className={cn(
-        "pointer-events-none absolute top-2 overflow-visible drop-shadow-[0_1px_1px_rgb(0_0_0/0.2)] xl:top-3",
+        "pointer-events-none absolute top-2 overflow-visible drop-shadow-[0_1px_1px_rgb(0_0_0/0.2)] lg:top-3",
         onLeft ? "-left-1.5 -scale-x-100" : "-right-1.5",
         className,
       )}

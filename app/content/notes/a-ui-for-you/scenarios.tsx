@@ -40,15 +40,16 @@ import { Button, Chart, ErrorBadge, LayerCard, Legend, StatusBadge } from "./kum
  * A separate white sheet lying on the note's paper, a little wider than
  * it, so it hangs over both edges. On phones, where the paper fills the screen,
  * so does this. --bleed is how far it reaches past the text: the paper's margins
- * (see NoteMain and Paper), plus 8px of overhang. Inside a list, it's also pulled
- * over the indent, and its margins make up for the tighter gap between items, so
+ * (see NoteMain and Paper), plus 8px of overhang. From lg up, where those vary, it's
+ * measured from the paper: 100cqw plus its 4rem of padding. Inside a list, it's also
+ * pulled over the indent, and its margins make up for the tighter gap between items, so
  * every figure has the same space above and below.
  */
 function Figure({ label, children }: { label: string; children: ReactNode }) {
   return (
     <figure
       aria-label={label}
-      className="relative my-4 bg-white px-5 py-10 shadow-sm sm:px-7 xl:px-12 xl:py-12 [--bleed:1.25rem] sm:[--bleed:4.5rem] lg:[--bleed:4rem] xl:[--bleed:10.75rem] [--indent:0rem] [li>&]:[--indent:1.5rem] mr-[calc(-1*var(--bleed))] ml-[calc(-1*var(--bleed)-var(--indent))] [li>&]:mt-10 [li>&]:mb-8 [li:last-child>&]:mb-4"
+      className="relative my-4 bg-white px-5 py-10 shadow-sm sm:px-7 lg:px-12 lg:py-12 [--bleed:1.25rem] sm:[--bleed:4.5rem] lg:[--bleed:calc((100cqw+4rem-60ch)/2+0.5rem)] [--indent:0rem] [li>&]:[--indent:1.5rem] mr-[calc(-1*var(--bleed))] ml-[calc(-1*var(--bleed)-var(--indent))] [li>&]:mt-10 [li>&]:mb-8 [li:last-child>&]:mb-4"
     >
       {children}
       <Fastener seed={label} />
@@ -73,7 +74,7 @@ function Mock({
       />
       <div
         inert
-        className="grid select-none gap-8 text-sm leading-normal text-kumo-default max-md:mx-auto max-md:max-w-md md:grid-cols-2 xl:gap-x-16"
+        className="grid select-none gap-8 text-sm leading-normal text-kumo-default max-md:mx-auto max-md:max-w-md md:grid-cols-2 lg:gap-x-16"
       >
         <Column title="Chat">{chat}</Column>
         <Column title="Proactive">{children}</Column>
@@ -139,11 +140,11 @@ function Guesses({ guesses, wide }: { guesses: Guess[]; wide?: boolean }) {
           key={title}
           className={cn(
             "grid gap-y-2.5 px-4 py-3",
-            wide && "xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center xl:gap-x-6",
+            wide && "lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-x-6",
           )}
         >
           <div className="min-w-0">
-            <div className={cn("flex items-start justify-between gap-3", wide && "xl:justify-start")}>
+            <div className={cn("flex items-start justify-between gap-3", wide && "lg:justify-start")}>
               <p className="min-w-0 font-medium">{title}</p>
               <p className="mt-0.5 flex shrink-0 items-center gap-1.5 text-xs text-kumo-subtle">
                 {ODDS[odds]}

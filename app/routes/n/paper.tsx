@@ -46,11 +46,11 @@ export function Paper({ children }: { children: ReactNode }) {
   return (
     <div
       ref={ref}
-      className="relative isolate bg-gray-1 pb-(--paper-fill,0px) shadow-[0_1px_3px_rgb(0_0_0/0.06)] sm:px-8"
+      className="@container relative isolate bg-gray-1 pb-(--paper-fill,0px) shadow-[0_1px_3px_rgb(0_0_0/0.06)] sm:px-8"
     >
       <HoleMargin className="left-0 border-r" />
       <HoleMargin className="right-0 border-l" />
-      <div className="px-5 py-12 sm:px-8 sm:py-16 lg:px-6 lg:pt-[75px] xl:px-8">{children}</div>
+      <div className="px-5 py-12 sm:px-8 sm:py-16 lg:pt-[75px]">{children}</div>
     </div>
   );
 }
