@@ -50,7 +50,7 @@ export function Paper({ children }: { children: ReactNode }) {
     >
       <HoleMargin className="left-0 border-r" />
       <HoleMargin className="right-0 border-l" />
-      <div className="px-5 py-12 sm:px-8 sm:py-16">{children}</div>
+      <div className="px-5 py-12 sm:px-8 sm:py-16 lg:pt-[75px]">{children}</div>
     </div>
   );
 }
